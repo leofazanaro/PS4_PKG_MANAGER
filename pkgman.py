@@ -799,6 +799,14 @@ def ps4_queue():
     return {"host": PS4["host"], "time": time.time(), "items": items}
 
 
+def ps4_queue_safe():
+    try:
+        return ps4_queue()
+    except (OSError, ftplib.Error) as e:
+        # PS4 desligado ou sem FTP: resposta normal para a tela, sem poluir o log
+        raise BadPath(f"o PS4 não respondeu ({e})") from None
+
+
 def ps4_task_icon(task):
     if not re.fullmatch(r"[0-9a-fA-F]{1,16}", task or ""):
         raise BadPath("tarefa inválida")
@@ -916,7 +924,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/installed": load_installed,
             "/api/drives": lambda: {"drives": list_drives()},
             "/api/settings": public_settings,
-            "/api/ps4/queue": ps4_queue,
+            "/api/ps4/queue": ps4_queue_safe,
         }
         if u.path == "/":
             return self._page("index.html")

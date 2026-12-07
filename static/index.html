@@ -975,7 +975,9 @@ async function pollQueue() {
     renderQueue(r);
     $id("qStatus").textContent = `PS4 ${r.host} · ${new Date(r.time * 1000).toLocaleTimeString("pt-BR")}`;
   } catch (e) {
-    $id("queueBody").innerHTML = `<div class="err">${esc(e.message)}</div><div class="hint-box">O PS4 precisa estar ligado, na mesma rede e com o FTP do GoldHEN ativo.</div>`;
+    $id("queueBody").innerHTML = `<div class="err">${esc(e.message)}</div><div class="hint-box">O PS4 precisa estar ligado, na mesma rede e com o FTP do GoldHEN ativo. Tentando de novo a cada 10 segundos.</div>`;
+    qTimer = setTimeout(pollQueue, 10000);
+    return;
   }
   qTimer = setTimeout(pollQueue, 3000);
 }
