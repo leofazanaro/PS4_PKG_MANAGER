@@ -153,10 +153,22 @@ tr.child:not(.last) .branch::after { content: ""; position: absolute; left: 0; t
 .total:empty { display: none; }
 .total .tt { display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; font-size: 13px; }
 .total .bar { height: 10px; border-radius: 5px; }
-.job { padding: 8px 12px; border-bottom: 1px solid var(--border); display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; }
-.job:last-child { border-bottom: 0; }
-.job .n { overflow-wrap: anywhere; font-size: 13px; }
-.job .bar { grid-column: 1 / -1; height: 5px; }
+.dl { display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: center; padding: 12px; border-bottom: 1px solid var(--border); }
+.dl:last-child { border-bottom: 0; }
+.dl.running { background: rgba(255,255,255,.05); }
+.dl .cover { width: 64px; height: 64px; }
+.dl-noimg { display: grid; place-items: center; font-size: 26px; color: rgba(255,255,255,.55); }
+.dl-body { min-width: 0; display: grid; gap: 3px; }
+.dl-body .meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dl-st { font-size: 12px; color: var(--muted); display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.dl-st.run { color: #9fd0ff; } .dl-st.ok { color: var(--ok); } .dl-st.bad { color: var(--danger); }
+.dl-bar { height: 4px; margin-top: 4px; }
+.dl-side { display: flex; align-items: center; gap: 6px; }
+.dl-pct { font-size: 22px; font-weight: 300; font-variant-numeric: tabular-nums; min-width: 3ch; text-align: right; }
+.dl-ok { font-size: 24px; color: var(--ok); }
+.dl-x { padding: 6px; font-size: 18px; line-height: 0; }
+.dl.done .cover, .dl.skipped .cover, .dl.canceled .cover { opacity: .75; }
+@media (max-width: 640px) { .dl { grid-template-columns: 48px 1fr auto; gap: 10px; padding: 10px; } .dl .cover { width: 48px; height: 48px; } .dl-pct { font-size: 18px; } }
 
 dialog { border: 1px solid var(--border); border-radius: 12px; background: var(--panel); color: var(--text); padding: 0; width: min(580px, calc(100vw - 32px)); box-shadow: var(--shadow); }
 dialog::backdrop { background: rgba(0,0,0,.5); }
@@ -244,7 +256,13 @@ footer { color: rgba(255,255,255,.4); }
 #toast.on { transform: none; }
 #toast.bad { background: rgba(60, 14, 24, .97); border-left-color: var(--danger); color: #fff; }
 
-@media (max-width: 640px) { .clock { font-size: 18px; } }
+@media (max-width: 640px) {
+  .clock { font-size: 18px; }
+  /* backdrop-filter faz o cartão virar referência para "position: fixed"; sem isso o menu
+     de baixo ficaria preso ao cartão (e não à tela) e sairia pelo topo */
+  .panel, .ps4card { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(10, 36, 88, .72); }
+  .menu .items { background: #0b2350; backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
 </style>
 </head>
 <body>
@@ -293,7 +311,7 @@ footer { color: rgba(255,255,255,.4); }
 </main>
 
 <section id="jobs" hidden aria-label="Fila de cópias">
-  <div class="head"><h2>Fila de cópias</h2><button id="cancelAll" class="danger">Cancelar tudo</button><button id="clearJobs">Limpar concluídas</button></div>
+  <div class="head"><h2>Transferências</h2><button id="cancelAll" class="danger">Cancelar tudo</button><button id="clearJobs">Limpar concluídas</button></div>
   <div class="total" id="jobTotal"></div>
   <div id="jobList"></div>
 </section>
@@ -416,7 +434,11 @@ const ICONS = {
   "sort-numeric-ascending": "M19 17H22L18 21L14 17H17V3H19V17M9 13H7C5.9 13 5 13.9 5 15V16C5 17.11 5.9 18 7 18H9V19H5V21H9C10.11 21 11 20.11 11 19V15C11 13.9 10.11 13 9 13M9 16H7V15H9V16M9 3H7C5.9 3 5 3.9 5 5V9C5 10.11 5.9 11 7 11H9C10.11 11 11 10.11 11 9V5C11 3.9 10.11 3 9 3M9 9H7V5H9V9Z",
   "sync": "M12,18A6,6 0 0,1 6,12C6,11 6.25,10.03 6.7,9.2L5.24,7.74C4.46,8.97 4,10.43 4,12A8,8 0 0,0 12,20V23L16,19L12,15M12,4V1L8,5L12,9V6A6,6 0 0,1 18,12C18,13 17.75,13.97 17.3,14.8L18.76,16.26C19.54,15.03 20,13.57 20,12A8,8 0 0,0 12,4Z",
   "timer-sand": "M6,2H18V8H18V8L14,12L18,16V16H18V22H6V16H6V16L10,12L6,8V8H6V2M16,16.5L12,12.5L8,16.5V20H16V16.5M12,11.5L16,7.5V4H8V7.5L12,11.5M10,6H14V6.75L12,8.75L10,6.75V6Z",
-  "tray-arrow-down": "M2 12H4V17H20V12H22V17C22 18.11 21.11 19 20 19H4C2.9 19 2 18.11 2 17V12M12 15L17.55 9.54L16.13 8.13L13 11.25V2H11V11.25L7.88 8.13L6.46 9.55L12 15Z"
+  "tray-arrow-down": "M2 12H4V17H20V12H22V17C22 18.11 21.11 19 20 19H4C2.9 19 2 18.11 2 17V12M12 15L17.55 9.54L16.13 8.13L13 11.25V2H11V11.25L7.88 8.13L6.46 9.55L12 15Z",
+  "close": "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z",
+  "check-circle": "M12 2C6.5 2 2 6.5 2 12S6.5 22 12 22 22 17.5 22 12 17.5 2 12 2M10 17L5 12L6.41 10.59L10 14.17L17.59 6.58L19 8L10 17Z",
+  "alert-circle": "M13,13H11V7H13M13,17H11V15H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z",
+  "clock-outline": "M12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22C6.47,22 2,17.5 2,12A10,10 0 0,1 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z"
 };
 const ic = name => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 for (const root of [document, document.getElementById("panelTpl").content])
@@ -1012,18 +1034,50 @@ $id("qrClose").onclick = () => $id("qrDlg").close();
 
 // ---------- fila ----------
 let lastFinished = 0, pollTimer = null;
+// Lista no estilo dos downloads das notificações do console: capa, nome, situação e barra
+const dirOf = (path, name) => path.slice(0, path.length - name.length - 1);
+function sortJobs(jobs) {
+  const order = { running: 0, queued: 1 };
+  return jobs.map((j, i) => ({ j, i })).sort((a, b) =>
+    (order[a.j.status] ?? 2) - (order[b.j.status] ?? 2) || ((order[a.j.status] ?? 2) === 2 ? b.i - a.i : a.i - b.i)).map(x => x.j);
+}
+function jobInfo(j) {
+  // acha o .pkg nos painéis (pelo nome sem o número de ordem) para mostrar capa e título
+  const src = dirOf(j.src, j.name), dst = dirOf(j.dst, j.name);
+  let hit = null;
+  for (const p of panels) for (const f of (p.data ? p.data.files : []))
+    if (f.pkg && baseName(f.name) === baseName(j.name) && (!hit || p.data.path === src)) hit = { f, dir: p.data.path };
+  const target = panels.find(p => p.data && p.data.path === dst);
+  return { hit, dest: target ? panelRef(target) : dst.split(/[\\/]/).pop() };
+}
+function dlItem(j) {
+  const { hit, dest } = jobInfo(j), f = hit && hit.f;
+  const cover = f && f.pkg.has_icon ? `<img class="cover" alt="" src="${iconUrl(hit.dir, f)}">` : `<div class="cover dl-noimg">${ic("harddisk")}</div>`;
+  const title = f ? (f.pkg.title || j.name) : j.name;
+  const kind = f ? `${KIND[f.pkg.kind]}${f.pkg.version ? " v" + f.pkg.version : ""} · ` : "";
+  const pct = j.size ? Math.floor(100 * j.done / j.size) : 100;
+  const left = j.status === "running" && j.speed ? Math.max(1, Math.ceil((j.size - j.done) / j.speed / 60)) : 0;
+  const state = {
+    running: `<span class="dl-st run">${j.op === "move" ? "Movendo" : "Copiando"} para ${esc(dest)}… ${fmt(j.done)} de ${fmt(j.size)}${j.speed ? ` · ${fmt(j.speed)}/s · ${left} min restante(s)` : ""}</span>`,
+    queued: `<span class="dl-st">${ic("clock-outline")} Aguardando</span>`,
+    done: `<span class="dl-st ok">${ic("check-circle")} ${j.op === "move" ? "Movido" : "Copiado"} para ${esc(dest)}</span>`,
+    skipped: `<span class="dl-st ok">${ic("check-circle")} Já estava em ${esc(dest)}</span>`,
+    canceled: `<span class="dl-st">${ic("close")} Cancelado</span>`,
+    error: `<span class="dl-st bad">${ic("alert-circle")} Erro: ${esc(j.error)}</span>`,
+  }[j.status];
+  const right = j.status === "running" ? `<span class="dl-pct">${pct}%</span>`
+    : j.status === "done" || j.status === "skipped" ? `<span class="dl-ok">${ic("check-circle")}</span>` : "";
+  const cancel = ["queued", "running"].includes(j.status) ? `<button class="ghost dl-x" data-c="${j.id}" aria-label="Cancelar ${esc(title)}" title="Cancelar">${ic("close")}</button>` : "";
+  const bar = ["running", "queued"].includes(j.status) ? `<div class="bar dl-bar"><div style="width:${j.status === "queued" ? 0 : pct}%"></div></div>` : "";
+  return `<div class="dl ${j.status}">${cover}<div class="dl-body"><div class="t">${esc(title)}</div>
+    <div class="meta">${kind}${esc(j.name)}</div>${state}${bar}</div><div class="dl-side">${right}${cancel}</div></div>`;
+}
 async function pollJobs() {
   clearTimeout(pollTimer);
   let jobs = [];
   try { jobs = (await api("/api/jobs")).jobs; } catch {}
   $id("jobs").hidden = !jobs.length;
-  $id("jobList").innerHTML = jobs.map(j => {
-    const pct = j.size ? 100 * j.done / j.size : 100;
-    const meta = j.status === "running" ? `${fmt(j.done)} de ${fmt(j.size)} · ${fmt(j.speed)}/s` : STATUS[j.status] + (j.error ? ": " + j.error : "");
-    const act = ["queued", "running"].includes(j.status) ? `<button class="ghost small" data-c="${j.id}">Cancelar</button>` : "<span></span>";
-    const cls = ["done", "skipped"].includes(j.status) ? " ok" : ["error", "canceled"].includes(j.status) ? " bad" : "";
-    return `<div class="job"><div><div class="n">${j.op === "move" ? "Mover" : "Copiar"}: ${esc(j.name)}</div><div class="meta">${esc(meta)}</div></div>${act}<div class="bar${cls}"><div style="width:${pct}%"></div></div></div>`;
-  }).join("");
+  $id("jobList").innerHTML = sortJobs(jobs).map(dlItem).join("");
   document.querySelectorAll("#jobList [data-c]").forEach(b => b.onclick = async () => { await api("/api/jobs/cancel", { id: b.dataset.c }); pollJobs(); });
 
   // progresso geral (cancelados e com erro ficam de fora)

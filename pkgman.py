@@ -305,7 +305,8 @@ def list_dir(path):
     files, dirs = [], []
     with os.scandir(d) as it:
         for e in it:
-            if e.name.startswith(".") or e.name in HIDDEN:
+            # .part e .renaming são arquivos temporários de cópia e renomeação em andamento
+            if e.name.startswith(".") or e.name in HIDDEN or e.name.endswith((".part", ".renaming")):
                 continue
             try:
                 st = e.stat()
