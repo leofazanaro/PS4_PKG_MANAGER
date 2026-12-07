@@ -1,0 +1,928 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>PKG Manager</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='7' width='26' height='18' rx='4' fill='%232563eb'/%3E%3Cpath d='M11 13v6M8 16h6' stroke='white' stroke-width='2.2' stroke-linecap='round'/%3E%3Ccircle cx='21' cy='14' r='1.6' fill='white'/%3E%3Ccircle cx='23.5' cy='18' r='1.6' fill='white'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #f4f5f7; --panel: #ffffff; --text: #1c1e21; --muted: #6b7280; --border: #e2e4e8;
+  --accent: #2563eb; --accent-text: #fff; --danger: #dc2626; --ok: #16a34a; --warn: #b45309;
+  --row-hover: #f3f6fd; --row-sel: #e0eaff; --bar: #e5e7eb; --child-bg: #f8f9fb; --shadow: 0 8px 24px rgba(0,0,0,.12);
+  --game: #2563eb; --update: #7c3aed; --dlc: #0e7490; --other: #6b7280;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111317; --panel: #1a1d23; --text: #e6e8eb; --muted: #9aa1ab; --border: #2b2f37;
+    --accent: #3b82f6; --row-hover: #20242c; --row-sel: #1e2a44; --bar: #2b2f37; --child-bg: #16191e;
+    --ok: #22c55e; --warn: #f59e0b; --danger: #f87171; --shadow: 0 8px 24px rgba(0,0,0,.5);
+    --game: #60a5fa; --update: #a78bfa; --dlc: #22d3ee; --other: #9aa1ab;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111317; --panel: #1a1d23; --text: #e6e8eb; --muted: #9aa1ab; --border: #2b2f37;
+  --accent: #3b82f6; --row-hover: #20242c; --row-sel: #1e2a44; --bar: #2b2f37; --child-bg: #16191e;
+  --ok: #22c55e; --warn: #f59e0b; --danger: #f87171; --shadow: 0 8px 24px rgba(0,0,0,.5);
+  --game: #60a5fa; --update: #a78bfa; --dlc: #22d3ee; --other: #9aa1ab;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+button, select, input { font: inherit; color: inherit; }
+button { border: 1px solid var(--border); background: var(--panel); border-radius: 7px; padding: 6px 11px; cursor: pointer; white-space: nowrap; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+button.danger { color: var(--danger); }
+button.danger.solid { background: var(--danger); color: #fff; border-color: var(--danger); }
+button.ghost { border-color: transparent; background: transparent; }
+input[type=search], select { padding: 6px 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg); min-width: 0; }
+input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; margin: 0; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+header.app { display: flex; align-items: center; gap: 12px; padding: 14px 16px 10px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 200px; }
+.brand h1 { font-size: 19px; margin: 0; letter-spacing: -.01em; }
+.brand .ver { font-size: 11px; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 0 7px; }
+.ps4card { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 6px 8px 6px 12px; }
+.ps4card .st { display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 0; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
+.dot.on { background: var(--ok); } .dot.off { background: var(--danger); }
+.toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 16px 12px; }
+.toolbar label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+
+#topProgress { position: sticky; top: 0; z-index: 20; background: var(--panel); border-bottom: 1px solid var(--border); padding: 8px 16px; display: grid; gap: 6px; box-shadow: var(--shadow); }
+#topProgress[hidden] { display: none; }
+#topProgress .tt { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+#topProgress a { color: var(--accent); text-decoration: none; white-space: nowrap; }
+.bar { height: 8px; background: var(--bar); border-radius: 4px; overflow: hidden; }
+.bar > div { height: 100%; background: var(--accent); transition: width .5s; }
+.bar.ok > div { background: var(--ok); } .bar.bad > div { background: var(--danger); }
+
+main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 16px 16px; }
+@media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; display: flex; flex-direction: column; min-width: 0; }
+.ph { padding: 12px; border-bottom: 1px solid var(--border); display: grid; gap: 8px; }
+.ph .title h2 { font-size: 15px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ph .path { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.row input[type=search] { flex: 1; min-width: 120px; }
+.disk { display: grid; gap: 4px; }
+.disk .bar { height: 6px; }
+.drive-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--child-bg); }
+.drive-actions[hidden] { display: none; }
+.drive-actions .hint { flex: 1; min-width: 140px; font-size: 12px; color: var(--muted); }
+.menu { position: relative; }
+.menu summary { list-style: none; border: 1px solid var(--border); background: var(--panel); border-radius: 7px; padding: 6px 11px; cursor: pointer; white-space: nowrap; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu[open] summary { border-color: var(--accent); }
+.menu .items { position: absolute; right: 0; top: calc(100% + 4px); z-index: 15; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); padding: 6px; display: grid; min-width: 260px; }
+.menu .items button { border: 0; text-align: left; border-radius: 6px; padding: 8px 10px; white-space: normal; }
+.menu .items button:hover:not(:disabled) { background: var(--row-hover); }
+.menu .items hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
+.list { overflow: auto; max-height: calc(100vh - 380px); min-height: 220px; }
+@media (max-width: 960px) { .list { max-height: 65vh; } }
+table { width: 100%; border-collapse: collapse; }
+td, th { padding: 8px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
+th { font-size: 12px; color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel); z-index: 1; }
+td.ck, th.ck { width: 34px; text-align: center; padding-right: 0; }
+td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+td.kind { width: 1%; white-space: nowrap; }
+tr.f { cursor: pointer; }
+tr.f:hover td { background: var(--row-hover); }
+tr.f.sel td { background: var(--row-sel); }
+tr.d td { color: var(--muted); cursor: pointer; }
+tr.d:hover td { background: var(--row-hover); }
+tr.has-kids td { border-bottom-color: transparent; }
+tr.child td { background: var(--child-bg); border-bottom-color: transparent; padding-top: 4px; padding-bottom: 4px; }
+tr.child.sel td { background: var(--row-sel); }
+tr.child:hover td { background: var(--row-hover); }
+tr.child.last td { border-bottom-color: var(--border); padding-bottom: 8px; }
+.cell { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.cover { width: 46px; height: 46px; border-radius: 7px; flex: none; object-fit: cover; background: var(--bar); }
+.t { font-weight: 600; overflow-wrap: anywhere; }
+.meta { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; align-items: center; }
+.tags:empty { display: none; }
+.tag { font-size: 11px; padding: 0 7px; border-radius: 999px; background: var(--bar); color: var(--muted); white-space: nowrap; }
+.tag.ok { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
+.tag.warn { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.tog { padding: 0 8px; font-size: 12px; color: var(--muted); }
+.branch { position: relative; margin-left: 22px; padding-left: 22px; display: flex; align-items: center; gap: 10px; min-height: 30px; }
+.branch::before { content: ""; position: absolute; left: 0; top: -10px; bottom: 50%; width: 14px; border-left: 2px solid var(--border); border-bottom: 2px solid var(--border); border-bottom-left-radius: 6px; }
+tr.child:not(.last) .branch::after { content: ""; position: absolute; left: 0; top: 50%; bottom: -10px; border-left: 2px solid var(--border); }
+.vernum { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 54px; }
+.badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 5px; border: 1px solid currentColor; white-space: nowrap; }
+.k-game { color: var(--game); } .k-update { color: var(--update); } .k-dlc { color: var(--dlc); } .k-other { color: var(--other); }
+.chip { display: block; margin-top: 5px; font-size: 11px; padding: 1px 7px; border-radius: 5px; color: var(--muted); border: 1px dashed var(--border); background: transparent; }
+.chip.s-installed { color: var(--ok); border: 1px solid var(--ok); }
+.chip.s-installing { color: var(--warn); border: 1px solid var(--warn); }
+.chip.s-pending { color: var(--update); border: 1px solid var(--update); }
+.mobile-kind { display: none; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+.mobile-kind .chip { display: inline-block; margin-top: 0; }
+@media (max-width: 640px) {
+  td.kind, th.kind { display: none; }
+  .mobile-kind { display: flex; }
+  .fname { display: none; }
+  .cover { width: 40px; height: 40px; }
+  td, th { padding: 7px 6px; }
+  .branch { margin-left: 14px; padding-left: 16px; }
+  header.app, .toolbar, main { padding-left: 12px; padding-right: 12px; }
+  #jobs { margin-left: 12px; margin-right: 12px; }
+}
+.pf { padding: 10px 12px; border-top: 1px solid var(--border); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.pf .sel-info { flex: 1; font-size: 12px; color: var(--muted); min-width: 120px; }
+.empty { padding: 28px 16px; text-align: center; color: var(--muted); }
+.err { color: var(--danger); padding: 12px; }
+.drives { padding: 12px; display: grid; gap: 8px; }
+.drive { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px; border: 1px solid var(--border); border-radius: 9px; }
+.drive .info { flex: 1; min-width: 160px; }
+
+#jobs { margin: 0 16px 16px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; scroll-margin-top: 70px; }
+#jobs .head { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+#jobs .head h2 { font-size: 15px; margin: 0; flex: 1; }
+.total { padding: 10px 12px; border-bottom: 1px solid var(--border); display: grid; gap: 6px; }
+.total:empty { display: none; }
+.total .tt { display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; font-size: 13px; }
+.total .bar { height: 10px; border-radius: 5px; }
+.job { padding: 8px 12px; border-bottom: 1px solid var(--border); display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; }
+.job:last-child { border-bottom: 0; }
+.job .n { overflow-wrap: anywhere; font-size: 13px; }
+.job .bar { grid-column: 1 / -1; height: 5px; }
+
+dialog { border: 1px solid var(--border); border-radius: 12px; background: var(--panel); color: var(--text); padding: 0; width: min(580px, calc(100vw - 32px)); box-shadow: var(--shadow); }
+dialog::backdrop { background: rgba(0,0,0,.5); }
+dialog .dh { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+dialog .dh h2 { font-size: 15px; margin: 0; flex: 1; overflow-wrap: anywhere; }
+dialog .db { padding: 14px; display: grid; gap: 10px; max-height: 65vh; overflow: auto; }
+dialog .df { display: flex; gap: 8px; justify-content: flex-end; padding: 12px 14px; border-top: 1px solid var(--border); flex-wrap: wrap; }
+dialog ul.files { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: 8px; max-height: 240px; overflow: auto; }
+dialog ul.files li { padding: 6px 10px; border-bottom: 1px solid var(--border); font-size: 12px; overflow-wrap: anywhere; }
+dialog ul.files li:last-child { border-bottom: 0; }
+dialog ul.files li.add::before { content: "+ "; color: var(--ok); font-weight: 700; }
+dialog ul.files li.del::before { content: "− "; color: var(--danger); font-weight: 700; }
+dialog ul.dirs { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 8px; }
+dialog ul.dirs li { padding: 9px 12px; border-bottom: 1px solid var(--border); cursor: pointer; font-size: 13px; overflow-wrap: anywhere; }
+dialog ul.dirs li:last-child { border-bottom: 0; }
+dialog ul.dirs li:hover { background: var(--row-hover); }
+#lib { width: min(760px, calc(100vw - 32px)); }
+.grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+input[type=text] { padding: 7px 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg); min-width: 0; }
+.cfg { display: grid; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.cfg:last-child { border-bottom: 0; padding-bottom: 0; }
+.cfg h3 { margin: 0; font-size: 14px; }
+.cfg p { margin: 0; }
+.cfg-drives { display: grid; gap: 6px; }
+.cfg-drive { display: flex; gap: 10px; align-items: center; padding: 9px 10px; border: 1px solid var(--border); border-radius: 9px; cursor: pointer; }
+.cfg-drive.on { border-color: var(--accent); background: var(--row-sel); }
+.cfg-drive .info { flex: 1; min-width: 0; }
+.warn-text { color: var(--warn); }
+.qr { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.qr img { width: min(260px, 70vw); height: auto; image-rendering: pixelated; border-radius: 8px; background: #fff; padding: 4px; }
+.qr a { color: var(--accent); font-size: 16px; font-weight: 600; }
+#toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%) translateY(8px); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 9px; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; max-width: calc(100vw - 32px); z-index: 50; box-shadow: var(--shadow); }
+#toast.on { opacity: 1; transform: translateX(-50%); }
+#toast.bad { background: var(--danger); color: #fff; }
+footer { text-align: center; color: var(--muted); font-size: 12px; padding: 4px 16px 24px; }
+</style>
+</head>
+<body>
+<div id="topProgress" hidden role="status">
+  <div class="tt"><span id="tpText"></span><a href="#jobs">Ver fila ↓</a></div>
+  <div class="bar"><div id="tpBar"></div></div>
+</div>
+
+<header class="app">
+  <div class="brand"><h1>PKG Manager</h1><span class="ver" id="ver"></span></div>
+  <div class="ps4card">
+    <div class="st"><span class="dot" id="ps4Dot"></span><span id="ps4Info">PS4 não verificado</span></div>
+    <button class="primary" id="scan">Verificar PS4</button>
+    <details class="menu">
+      <summary aria-label="Mais opções">⋯</summary>
+      <div class="items">
+        <button id="discover">📡 Procurar PS4 na rede</button>
+        <button id="openLib">📚 Biblioteca do PS4</button>
+        <hr>
+        <button id="openDrives">💽 Discos externos</button>
+        <button id="openQr">📱 Abrir no celular</button>
+        <button id="refreshAll">↻ Recarregar pastas</button>
+        <hr>
+        <button id="openSettings">⚙️ Configuração</button>
+      </div>
+    </details>
+  </div>
+</header>
+
+<div class="toolbar">
+  <label>Mostrar
+    <select id="stateFilter">
+      <option value="all">Todos os pacotes</option>
+      <option value="notinstalled">Ainda não instalados no PS4</option>
+      <option value="installed">Já instalados no PS4</option>
+      <option value="pending">Atualizações pendentes</option>
+    </select>
+  </label>
+</div>
+
+<main>
+  <section class="panel" data-side="0" aria-label="Painel 1"></section>
+  <section class="panel" data-side="1" aria-label="Painel 2"></section>
+</main>
+
+<section id="jobs" hidden aria-label="Fila de cópias">
+  <div class="head"><h2>Fila de cópias</h2><button id="cancelAll" class="danger">Cancelar tudo</button><button id="clearJobs">Limpar concluídas</button></div>
+  <div class="total" id="jobTotal"></div>
+  <div id="jobList"></div>
+</section>
+
+<footer>PKG Manager · organize seus pacotes .pkg entre o computador, o HD externo e o PS4</footer>
+
+<dialog id="ask">
+  <div class="dh"><h2 id="askTitle"></h2></div>
+  <div class="db" id="askBody"></div>
+  <div class="df"><button id="askNo">Cancelar</button><button class="primary" id="askYes">OK</button></div>
+</dialog>
+
+<dialog id="picker">
+  <div class="dh"><button id="pkUp" aria-label="Pasta acima">↑</button><h2 class="mono small" id="pkPath"></h2></div>
+  <div class="db"><ul class="dirs" id="pkList"></ul></div>
+  <div class="df"><button id="pkCancel">Cancelar</button><button class="primary" id="pkOk">Usar esta pasta</button></div>
+</dialog>
+
+<dialog id="settings">
+  <div class="dh"><h2>Configuração</h2></div>
+  <div class="db">
+    <section class="cfg">
+      <h3>1. Pasta dos seus PKGs</h3>
+      <p class="small muted">Onde ficam guardados os arquivos .pkg neste computador.</p>
+      <div class="row"><span class="mono small grow" id="cfgPkg">Nenhuma pasta escolhida</span><button id="cfgPkgPick">📁 Escolher…</button></div>
+    </section>
+    <section class="cfg">
+      <h3>2. HD externo</h3>
+      <p class="small muted">O disco que você liga no PS4. Ele precisa estar em exFAT (ou FAT32) com partição MBR.</p>
+      <div id="cfgDrives" class="cfg-drives"></div>
+      <div class="row"><span class="mono small grow" id="cfgDrive"></span><button id="cfgDrivePick">Usar outra pasta…</button></div>
+    </section>
+    <section class="cfg">
+      <h3>3. PS4 (opcional)</h3>
+      <p class="small muted">Para saber o que já está instalado, ative o servidor FTP nas configurações do GoldHEN. O PS4 e este computador precisam estar na mesma rede.</p>
+      <div class="row"><input type="text" id="cfgPs4" placeholder="IP do PS4, ex.: 192.168.0.50" inputmode="decimal" class="grow"><button id="cfgDiscover">📡 Procurar</button></div>
+    </section>
+  </div>
+  <div class="df"><button id="cfgCancel">Cancelar</button><button class="primary" id="cfgSave">Salvar</button></div>
+</dialog>
+
+<dialog id="qrDlg">
+  <div class="dh"><h2>Abrir no celular</h2><button id="qrClose">Fechar</button></div>
+  <div class="db" id="qrBody"></div>
+</dialog>
+
+<dialog id="drivesDlg">
+  <div class="dh"><h2>Discos externos</h2><button id="drivesClose">Fechar</button></div>
+  <div id="drivesBody"></div>
+</dialog>
+
+<dialog id="lib">
+  <div class="dh"><h2>Biblioteca do PS4</h2><button id="libClose">Fechar</button></div>
+  <div id="libBody" class="list" style="max-height:65vh"></div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<template id="panelTpl">
+  <div class="ph">
+    <div class="title"><h2></h2></div>
+    <div class="path mono"></div>
+    <div class="row">
+      <button class="pick">📁 Pasta…</button>
+      <button class="up" aria-label="Pasta acima">↑</button>
+      <input type="search" class="filter" placeholder="Buscar jogo, ID ou arquivo">
+    </div>
+    <div class="disk"><div class="bar"><div></div></div><div class="small muted disktxt"></div></div>
+  </div>
+  <div class="drive-actions" hidden>
+    <button class="primary sync">⇄ Sincronizar com o PS4</button>
+    <span class="hint sync-hint"></span>
+    <details class="menu">
+      <summary>Mais ▾</summary>
+      <div class="items">
+        <button class="missing">Copiar o que falta</button>
+        <button class="cleanup danger">Excluir o que já está no PS4</button>
+        <button class="order">🔢 Numerar na ordem de instalação</button>
+        <hr>
+        <button class="eject">⏏ Ejetar disco</button>
+      </div>
+    </details>
+  </div>
+  <div class="list"></div>
+  <div class="pf">
+    <label class="row small"><input type="checkbox" class="all"> Todos</label>
+    <span class="sel-info"></span>
+    <button class="primary copy"></button>
+    <button class="move">Mover</button>
+    <button class="danger del">Excluir</button>
+  </div>
+</template>
+
+<script>
+"use strict";
+const KIND = { game: "Jogo", update: "Atualização", dlc: "DLC" };
+const PLURAL = { game: "jogos", update: "atualizações", dlc: "DLCs" };
+const CHIP = { installed: "✓ No PS4", installing: "⏳ Instalando", pending: "⬆ Não instalada", "": "+ Marcar como instalado" };
+const STATUS = { queued: "Na fila", running: "Copiando", done: "Concluído", skipped: "Já existia", error: "Erro", canceled: "Cancelado" };
+
+const $id = id => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+const fmt = b => {
+  const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0;
+  while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return (i ? b.toFixed(1) : b) + " " + u[i];
+};
+const sum = files => files.reduce((a, f) => a + f.size, 0);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const verNum = v => parseFloat(v || "0") || 0;
+// "03_jogo.pkg" e "jogo.pkg" são o mesmo arquivo: o número é só a ordem de instalação
+const baseName = n => n.replace(/^\d+_/, "");
+const when = iso => new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+
+async function api(url, body) {
+  const r = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  let j = {};
+  try { j = await r.json(); } catch {}
+  if (!r.ok) throw new Error(j.error || `${r.status} ${r.statusText}`);
+  return j;
+}
+function toast(msg, bad) {
+  const t = $id("toast");
+  t.textContent = msg; t.classList.toggle("bad", !!bad); t.classList.add("on");
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), bad ? 6000 : 3500);
+}
+const fail = e => toast(e.message || String(e), true);
+
+// Confirmação com listas de arquivos. Resolve true/false.
+function ask({ title, text = "", groups = [], ok = "Confirmar", danger = false }) {
+  $id("askTitle").textContent = title;
+  $id("askBody").innerHTML = (text ? `<div>${text}</div>` : "") + groups.filter(g => g.files.length).map(g =>
+    `<div><div class="small muted" style="margin-bottom:4px">${esc(g.label)}</div><ul class="files">${g.files.map(f => `<li class="${g.cls || ""}">${esc(f)}</li>`).join("")}</ul></div>`).join("");
+  const yes = $id("askYes"); yes.textContent = ok; yes.className = danger ? "danger solid" : "primary";
+  const dlg = $id("ask");
+  return new Promise(res => {
+    const done = v => { dlg.close(); res(v); };
+    yes.onclick = () => done(true);
+    $id("askNo").onclick = () => done(false);
+    dlg.oncancel = () => res(false);
+    dlg.showModal(); yes.focus();
+  });
+}
+// menus fecham ao clicar fora
+document.addEventListener("click", e => document.querySelectorAll("details.menu[open]").forEach(m => { if (!m.contains(e.target)) m.open = false; }));
+const closeMenus = () => document.querySelectorAll("details.menu[open]").forEach(m => m.open = false);
+
+// ---------- PS4 ----------
+let INST = { checked_at: null, titles: {} };
+let ps4Online = null;
+let stateFilter = store.get("pkgman.state") || "all";
+
+// installed | installing | pending (atualização mais nova que a instalada) | ""
+function ps4State(f) {
+  if (!f.pkg || !f.pkg.title_id) return "";
+  const t = INST.titles[f.pkg.title_id];
+  if (!t) return "";
+  if (f.pkg.kind === "game") return t.app_size && t.app_size < f.size ? "installing" : "installed";
+  if (f.pkg.kind === "update") return verNum(t.version) >= verNum(f.pkg.version) ? "installed" : "pending";
+  if (f.pkg.kind === "dlc") return (t.dlc || []).includes(f.pkg.content_id.slice(-16)) ? "installed" : "";
+  return "";
+}
+function passesState(f) {
+  if (stateFilter === "all") return true;
+  if (!f.pkg || !f.pkg.title_id) return false;
+  const st = ps4State(f);
+  if (stateFilter === "installed") return st === "installed";
+  if (stateFilter === "notinstalled") return st !== "installed";
+  return st === "pending";
+}
+function renderPs4() {
+  const n = Object.keys(INST.titles).length;
+  $id("ps4Dot").className = "dot" + (ps4Online === true ? " on" : ps4Online === false ? " off" : "");
+  $id("ps4Info").textContent = INST.checked_at
+    ? `PS4 ${INST.ps4 || ""} · ${n} instalado(s) · ${when(INST.checked_at)}`
+    : n ? `${n} marcado(s) à mão · PS4 não verificado` : "PS4 não verificado";
+}
+async function loadInstalled() {
+  try { INST = await api("/api/installed"); } catch {}
+  renderPs4();
+}
+async function scanPs4() {
+  const b = $id("scan"); b.disabled = true; b.textContent = "Conectando…";
+  try {
+    INST = await api("/api/ps4/scan", {}); ps4Online = true;
+    renderPs4(); panels.forEach(render);
+    toast(`PS4 ${INST.ps4}: ${Object.keys(INST.titles).length} título(s) instalados`);
+  } catch (e) { ps4Online = false; renderPs4(); fail(e); }
+  finally { b.disabled = false; b.textContent = "Verificar PS4"; }
+}
+async function discoverPs4() {
+  closeMenus(); toast("Procurando o PS4 na rede…");
+  try {
+    const r = await api("/api/ps4/discover", {});
+    if (r.found.length) { ps4Online = true; toast(`PS4 encontrado em ${r.found[0].host}`); }
+    else { ps4Online = false; toast("Nenhum PS4 encontrado. Ele está ligado, na mesma rede e com o FTP do GoldHEN ativo?", true); }
+    await loadInstalled();
+  } catch (e) { fail(e); }
+}
+async function toggleInstalled(f) {
+  try {
+    INST = await api("/api/installed", { title_id: f.pkg.title_id, kind: f.pkg.kind, on: ps4State(f) !== "installed", version: f.pkg.version, title: f.pkg.title, content_id: f.pkg.content_id });
+    renderPs4(); panels.forEach(render);
+  } catch (e) { fail(e); }
+}
+
+function openLibrary() {
+  closeMenus();
+  const files = panels.flatMap(p => p.data ? p.data.files.filter(f => f.pkg && f.pkg.has_icon && f.pkg.kind === "game").map(f => [p.data.path, f]) : []);
+  const icon = tid => { const m = files.find(([, f]) => f.pkg.title_id === tid); return m ? iconUrl(m[0], m[1]) : ""; };
+  const rows = Object.entries(INST.titles).sort((a, b) => a[1].title.localeCompare(b[1].title)).map(([tid, t]) => {
+    const src = icon(tid);
+    return `<tr><td style="width:62px">${src ? `<img class="cover" alt="" src="${src}">` : `<div class="cover"></div>`}</td>
+      <td><div class="t">${esc(t.title)}</div><div class="meta">${esc(tid)} · v${esc(t.version || "?")}${t.patch ? " · com atualização" : ""}${t.dlc && t.dlc.length ? ` · ${t.dlc.length} DLC` : ""}</div></td>
+      <td class="num">${t.app_size ? fmt(t.app_size) : ""}</td>
+      <td>${t.source === "manual" ? `<span class="badge k-other">manual</span>` : `<span class="badge k-game">PS4</span>`}</td></tr>`;
+  }).join("");
+  $id("libBody").innerHTML = rows ? `<table><tbody>${rows}</tbody></table>` : `<div class="empty">Nada registrado ainda. Clique em “Verificar PS4”.</div>`;
+  $id("lib").showModal();
+}
+
+// ---------- discos USB ----------
+let DRIVES = [];
+async function refreshDrives() { try { DRIVES = (await api("/api/drives")).drives; } catch { DRIVES = []; } }
+function drivesHtml(title) {
+  const items = DRIVES.map(d => `<div class="drive"><div class="info"><div class="t">💽 ${esc(d.label || d.device)}</div>
+    <div class="meta">${esc(d.device)} · ${esc(d.fstype)} · ${fmt(d.size)}${d.model ? " · " + esc(d.model) : ""} · ${d.mountpoint ? "montado em " + esc(d.mountpoint) : "desmontado"}</div></div>
+    ${d.mountpoint ? `<button data-open="${esc(d.mountpoint)}">Abrir</button>` : `<button class="primary" data-mount="${esc(d.device)}">Montar</button>`}</div>`).join("");
+  return `<div class="drives"><div class="small muted">${esc(title)}</div>${items || `<div class="meta">Nenhum disco USB detectado. Confira o cabo e a porta: o computador precisa reconhecer o HD.</div>`}</div>`;
+}
+function bindDrives(el, p) {
+  const target = () => p || panels.find(x => x.data && x.data.removable) || panels.find(x => x.error) || panels[1];
+  el.querySelectorAll("[data-mount]").forEach(b => b.onclick = async e => {
+    e.stopPropagation(); b.disabled = true; b.textContent = "Montando…";
+    try {
+      const d = await api("/api/mount", { device: b.dataset.mount });
+      toast(`${d.label || d.device} montado em ${d.mountpoint}`);
+      await refreshDrives(); $id("drivesDlg").close();
+      const t = target(); await go(t, t.path.startsWith(d.mountpoint) ? t.path : d.mountpoint);
+    } catch (err) { fail(err); b.disabled = false; b.textContent = "Montar"; }
+  });
+  el.querySelectorAll("[data-open]").forEach(b => b.onclick = async e => {
+    e.stopPropagation(); $id("drivesDlg").close(); await go(target(), b.dataset.open);
+  });
+}
+async function openDrives() {
+  closeMenus(); await refreshDrives();
+  $id("drivesBody").innerHTML = drivesHtml("Discos externos conectados a este computador");
+  bindDrives($id("drivesBody"), null);
+  $id("drivesDlg").showModal();
+}
+
+// ---------- painéis ----------
+let CFG = { roots: [], defaults: ["", ""] };
+const panels = [...document.querySelectorAll(".panel")].map(el => {
+  const side = +el.dataset.side;
+  el.append($id("panelTpl").content.cloneNode(true));
+  const p = { side, el, path: "", data: null, sel: new Set(), closed: new Set(), filter: "" };
+  const $ = s => el.querySelector(s);
+  p.$ = $;
+  $(".pick").onclick = () => openPicker(p.data ? p.data.path : "", path => go(p, path));
+  $(".up").onclick = () => p.data && p.data.parent && go(p, p.data.parent);
+  $(".filter").oninput = e => { p.filter = e.target.value.toLowerCase(); render(p); };
+  $(".all").onchange = e => { visibleFiles(p).forEach(f => e.target.checked ? p.sel.add(f.name) : p.sel.delete(f.name)); render(p); };
+  $(".copy").onclick = () => transfer(p, "copy");
+  $(".move").onclick = () => transfer(p, "move");
+  $(".del").onclick = () => del(p);
+  $(".sync").onclick = () => syncDrive(p);
+  $(".missing").onclick = () => { closeMenus(); copyMissing(p); };
+  $(".cleanup").onclick = () => { closeMenus(); deleteInstalled(p); };
+  $(".order").onclick = () => { closeMenus(); numberInstallOrder(p, true); };
+  $(".eject").onclick = () => { closeMenus(); eject(p); };
+  return p;
+});
+const other = p => panels[1 - p.side];
+const isPkgDir = p => p.data && CFG.settings && p.data.path === CFG.settings.pkg_dir;
+// o HD escolhido na configuração conta como disco externo mesmo se o sistema não o marcar como removível
+const isDrive = p => !!(p.data && (p.data.removable || (CFG.settings && CFG.settings.drive_path && p.data.path === CFG.settings.drive_path)));
+const driveLabel = p => (p.data.drive && p.data.drive.label) || (CFG.settings.drive && CFG.settings.drive.label) || "HD externo";
+// nome curto para frases ("copiar para o HD", "também em Meus PKGs")
+const panelRef = p => isDrive(p) ? "o HD" : isPkgDir(p) ? "Meus PKGs" : p.data ? p.data.name : "o outro painel";
+const panelName = p => !p.data ? (p.side ? "HD externo" : "Meus PKGs")
+  : isDrive(p) ? driveLabel(p) : isPkgDir(p) ? "Meus PKGs" : p.data.name;
+const iconUrl = (dir, f) => `/api/icon?path=${encodeURIComponent(dir)}&name=${encodeURIComponent(f.name)}&v=${f.size}-${f.mtime}`;
+
+async function go(p, path) {
+  p.path = path; p.sel.clear(); p.filter = ""; p.$(".filter").value = "";
+  await load(p);
+  render(other(p));
+}
+async function load(p) {
+  p.unset = !p.path;
+  if (p.unset) { p.data = null; p.error = null; render(p); return; }
+  try { p.data = await api("/api/list?path=" + encodeURIComponent(p.path)); p.error = null; }
+  catch (e) { p.data = null; p.error = e.message; }
+  if (p.data) { const names = new Set(p.data.files.map(f => f.name)); p.sel.forEach(n => names.has(n) || p.sel.delete(n)); }
+  render(p);
+}
+async function loadAll() { await Promise.all(panels.map(load)); panels.forEach(render); }
+
+function visibleFiles(p) {
+  if (!p.data) return [];
+  const q = p.filter;
+  return p.data.files.filter(passesState).filter(f => !q || f.name.toLowerCase().includes(q)
+    || (f.pkg && ((f.pkg.title || "") + " " + f.pkg.title_id).toLowerCase().includes(q)));
+}
+
+// Situação do arquivo no outro painel: mesmo nome+tamanho (ignorando o número de ordem) ou mesmo pacote
+function status(f, o) {
+  if (!o.data) return "";
+  const byName = o.data.files.find(x => baseName(x.name) === baseName(f.name));
+  if (byName) return byName.size === f.size ? "ok" : "warn";
+  if (f.pkg && o.data.files.some(x => x.pkg && x.size === f.size && x.pkg.content_id === f.pkg.content_id && x.pkg.version === f.pkg.version)) return "ok";
+  return "";
+}
+
+function render(p) {
+  const $ = p.$, d = p.data, o = other(p);
+  $(".title h2").textContent = (isDrive(p) ? "💽 " : "📁 ") + panelName(p);
+  $(".path").textContent = d ? d.path : p.path || "não configurado";
+  $(".up").disabled = !d || !d.parent;
+  if (d) {
+    $(".disk .bar > div").style.width = (100 * d.disk.used / d.disk.total) + "%";
+    $(".disktxt").textContent = `${fmt(d.disk.free)} livres de ${fmt(d.disk.total)}`;
+  } else { $(".disk .bar > div").style.width = "0"; $(".disktxt").textContent = ""; }
+
+  const list = $(".list");
+  const s = CFG.settings || {};
+  if (p.unset) {
+    list.innerHTML = `<div class="empty">${p.side ? "Escolha qual HD externo você liga no PS4." : "Escolha a pasta onde ficam seus arquivos .pkg."}<br><br>
+      <button class="primary" data-cfg>⚙️ Abrir configuração</button></div>`;
+    list.querySelector("[data-cfg]").onclick = openSettings;
+  } else if (p.error) {
+    const driveMissing = p.side === 1 && s.drive && p.path === s.drive_path;
+    list.innerHTML = (driveMissing ? `<div class="empty">💽 O HD <b>${esc(s.drive.label || p.path)}</b> não está conectado.<br>Conecte o cabo: ele aparece aqui sozinho.</div>`
+      : `<div class="err">${esc(p.error)}</div>`) + drivesHtml("Discos externos encontrados:");
+    bindDrives(list, p);
+  } else if (!d) {
+    list.innerHTML = `<div class="empty">Carregando…</div>`;
+  } else {
+    const files = visibleFiles(p);
+    const chip = f => f.pkg && f.pkg.title_id ? `<button class="chip s-${ps4State(f)}" data-chip="${esc(f.name)}" title="Clique para marcar ou desmarcar como instalado">${CHIP[ps4State(f)]}</button>` : "";
+    const where = isDrive(o) ? "no HD" : "em " + panelRef(o);
+    const presence = s => s === "ok" ? `<span class="tag ok">também ${esc(where)}</span>` : s === "warn" ? `<span class="tag warn">incompleto ${esc(where)}</span>` : "";
+    const ck = f => `<td class="ck"><input type="checkbox" tabindex="-1" aria-label="Selecionar ${esc(f.name)}" ${p.sel.has(f.name) ? "checked" : ""}></td>`;
+    const row = (f, child, kids, last) => {
+      const s = status(f, o), k = f.pkg ? f.pkg.kind : null;
+      if (child) return `<tr class="f child${last ? " last" : ""}${p.sel.has(f.name) ? " sel" : ""}" data-name="${esc(f.name)}">${ck(f)}
+        <td><div class="branch"><span class="vernum k-${k}">${f.pkg.version ? "v" + esc(f.pkg.version) : "—"}</span><div><div class="meta fname">${esc(f.name)}</div><div class="mobile-kind"><span class="badge k-${k}">${KIND[k]}</span>${chip(f)}</div><div class="tags">${presence(s)}</div></div></div></td>
+        <td class="kind"><span class="badge k-${k}">${KIND[k]}</span>${chip(f)}</td>
+        <td class="num">${fmt(f.size)}</td></tr>`;
+      const title = f.pkg && f.pkg.title ? f.pkg.title : f.name;
+      const meta = f.pkg ? `${esc(f.pkg.title_id)}${f.pkg.version ? " · v" + esc(f.pkg.version) : ""}<span class="fname"> · ${esc(f.name)}</span>` : "";
+      const kindHtml = k ? `<span class="badge k-${k}">${KIND[k]}</span>${chip(f)}` : "";
+      const open = kids && (p.filter || !p.closed.has(f.pkg.title_id));
+      const tog = kids ? `<button class="tog" data-tid="${esc(f.pkg.title_id)}" aria-expanded="${!!open}">${open ? "▾" : "▸"} ${esc(kids)}</button>` : "";
+      const cover = f.pkg && f.pkg.has_icon ? `<img class="cover" loading="lazy" alt="" src="${iconUrl(d.path, f)}">` : f.pkg ? `<div class="cover"></div>` : "";
+      const ext = f.name.includes(".") ? f.name.split(".").pop().toUpperCase() : "ARQUIVO";
+      return `<tr class="f${open ? " has-kids" : ""}${p.sel.has(f.name) ? " sel" : ""}" data-name="${esc(f.name)}">${ck(f)}
+        <td><div class="cell">${cover}<div><div class="t">${esc(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ""}<div class="mobile-kind">${kindHtml}</div><div class="tags">${presence(s)}${tog}</div></div></div></td>
+        <td class="kind">${k ? `<span class="badge k-${k}">${KIND[k]}</span>${chip(f)}` : `<span class="badge k-other">${esc(ext)}</span>`}</td>
+        <td class="num">${fmt(f.size)}</td></tr>`;
+    };
+    // agrupa por jogo: jogo base em cima, atualizações e DLC numa sublista
+    const groups = new Map(), loose = [];
+    for (const f of files) {
+      if (!f.pkg || !f.pkg.title_id) { loose.push(f); continue; }
+      if (!groups.has(f.pkg.title_id)) groups.set(f.pkg.title_id, []);
+      groups.get(f.pkg.title_id).push(f);
+    }
+    const rank = { game: 0, update: 1, dlc: 2 };
+    const sorted = [...groups.values()].map(g => g.sort((a, b) => rank[a.pkg.kind] - rank[b.pkg.kind] || verNum(a.pkg.version) - verNum(b.pkg.version)))
+      .sort((a, b) => (a[0].pkg.title || a[0].name).localeCompare(b[0].pkg.title || b[0].name));
+    let html = `<table><thead><tr><th class="ck"></th><th>Pacote</th><th class="kind">Tipo</th><th class="num">Tamanho</th></tr></thead><tbody>`;
+    if (!p.filter) for (const dn of d.dirs) html += `<tr class="d" data-dir="${esc(dn.path)}"><td class="ck">📁</td><td colspan="3">${esc(dn.name)}</td></tr>`;
+    for (const [head, ...rest] of sorted) {
+      const count = Object.entries(rest.reduce((a, f) => (a[f.pkg.kind] = (a[f.pkg.kind] || 0) + 1, a), {}))
+        .map(([k, n]) => `${n} ${n > 1 ? PLURAL[k] : KIND[k].toLowerCase()}`).join(" · ");
+      html += row(head, false, count);
+      if (rest.length && (p.filter || !p.closed.has(head.pkg.title_id))) rest.forEach((f, i) => html += row(f, true, 0, i === rest.length - 1));
+    }
+    for (const f of loose) html += row(f, false);
+    html += `</tbody></table>`;
+    if (!files.length && !(d.dirs.length && !p.filter)) {
+      const filtered = p.filter || (stateFilter !== "all" && d.files.length);
+      html += `<div class="empty">${filtered ? "Nada corresponde ao filtro." : "Nenhum arquivo nesta pasta."}</div>`;
+    }
+    list.innerHTML = html;
+    list.querySelectorAll("tr.d").forEach(tr => tr.onclick = () => go(p, tr.dataset.dir));
+    list.querySelectorAll(".tog").forEach(b => b.onclick = e => {
+      e.stopPropagation(); const t = b.dataset.tid; p.closed.has(t) ? p.closed.delete(t) : p.closed.add(t); render(p);
+    });
+    list.querySelectorAll("[data-chip]").forEach(b => b.onclick = e => { e.stopPropagation(); toggleInstalled(d.files.find(f => f.name === b.dataset.chip)); });
+    list.querySelectorAll("tr.f").forEach(tr => tr.onclick = () => { const n = tr.dataset.name; p.sel.has(n) ? p.sel.delete(n) : p.sel.add(n); render(p); });
+  }
+
+  // rodapé: seleção
+  const vis = visibleFiles(p), selFiles = d ? d.files.filter(f => p.sel.has(f.name)) : [];
+  const all = $(".all");
+  all.checked = vis.length > 0 && vis.every(f => p.sel.has(f.name));
+  all.indeterminate = !all.checked && vis.some(f => p.sel.has(f.name));
+  all.disabled = !vis.length;
+  $(".sel-info").textContent = selFiles.length ? `${selFiles.length} selecionado(s) · ${fmt(sum(selFiles))}` : "";
+  $(".copy").textContent = `Copiar para ${o.data ? panelRef(o) : "o outro painel"}`;
+  $(".copy").disabled = $(".move").disabled = !selFiles.length || !o.data;
+  $(".del").disabled = !selFiles.length;
+
+  // ações do disco externo
+  const drive = isDrive(p);
+  $(".drive-actions").hidden = !drive;
+  $(".eject").hidden = !(d && d.removable);
+  if (drive) {
+    const inst = alreadyInstalled(p), add = toInstall(p), miss = missing(p);
+    $(".sync").disabled = !(inst.length || add.length);
+    $(".sync-hint").textContent = !o.data ? "Abra a pasta com seus .pkg no outro painel."
+      : inst.length || add.length ? `Remove ${inst.length} já instalado(s) e copia ${add.length} (${fmt(sum(add))}) que falta(m)`
+      : INST.checked_at ? "Tudo em dia com o PS4." : "Verifique o PS4 antes de sincronizar.";
+    $(".missing").disabled = !miss.length;
+    $(".missing").textContent = miss.length ? `Copiar o que falta (${miss.length} · ${fmt(sum(miss))})` : "Copiar o que falta (nada)";
+    $(".cleanup").disabled = !inst.length;
+    $(".cleanup").textContent = inst.length ? `Excluir o que já está no PS4 (${inst.length} · ${fmt(sum(inst))})` : "Excluir o que já está no PS4 (nada)";
+    $(".order").disabled = !orderRenames(p).length;
+  }
+}
+
+// ---------- ações ----------
+async function transfer(p, op) {
+  const o = other(p), files = p.data.files.filter(f => p.sel.has(f.name)), bytes = sum(files);
+  if (!await ask({
+    title: `${op === "move" ? "Mover" : "Copiar"} ${files.length} arquivo(s) para ${panelRef(o)}?`,
+    text: `${fmt(bytes)} · destino <span class="mono">${esc(o.data.path)}</span>${op === "move" ? "<br>Os arquivos são apagados daqui depois de copiados." : ""}${freeWarn(o, bytes)}`,
+    groups: [{ label: "Arquivos", files: files.map(f => f.name) }], ok: op === "move" ? "Mover" : "Copiar",
+  })) return;
+  try {
+    await api("/api/transfer", { op, src: p.data.path, dst: o.data.path, names: files.map(f => f.name) });
+    p.sel.clear(); render(p); toast(`${files.length} arquivo(s) na fila`); pollJobs();
+  } catch (e) { fail(e); }
+}
+async function del(p) {
+  const files = p.data.files.filter(f => p.sel.has(f.name));
+  if (!await ask({ title: `Excluir ${files.length} arquivo(s)?`, text: `${fmt(sum(files))} serão apagados de <span class="mono">${esc(p.data.path)}</span>. Não dá para desfazer.`,
+    groups: [{ label: "Arquivos", files: files.map(f => f.name), cls: "del" }], ok: "Excluir", danger: true })) return;
+  try { await api("/api/delete", { path: p.data.path, names: files.map(f => f.name) }); p.sel.clear(); toast("Excluído"); await loadAll(); }
+  catch (e) { fail(e); }
+}
+async function eject(p) {
+  if (!await ask({ title: `Ejetar o HD “${panelName(p)}”?`, text: "O disco é desmontado e desligado. Depois é só desconectar o cabo.", ok: "Ejetar" })) return;
+  try { const r = await api("/api/eject", { path: p.data.path }); toast(`${r.device} ejetado. Pode desconectar.`); await load(p); render(other(p)); }
+  catch (e) { fail(e); }
+}
+
+// pacotes deste painel que o PS4 já tem por completo
+const alreadyInstalled = p => p.data ? p.data.files.filter(f => ps4State(f) === "installed") : [];
+// pacotes do outro painel que o PS4 não tem e faltam (ou estão incompletos) aqui
+function toInstall(p) {
+  const o = other(p);
+  return p.data && o.data ? o.data.files.filter(f => f.pkg && ps4State(f) !== "installed" && status(f, p) !== "ok") : [];
+}
+function missing(p) {
+  const o = other(p);
+  return p.data && o.data ? o.data.files.filter(f => passesState(f) && status(f, p) !== "ok") : [];
+}
+function freeWarn(p, need, freed = 0) {
+  const free = p.data.disk.free + freed;
+  return need > free ? `<br><b style="color:var(--danger)">Espaço insuficiente: ${fmt(free)} livres para ${fmt(need)}.</b>` : "";
+}
+const basis = () => INST.checked_at ? `Com base na verificação do PS4 de ${when(INST.checked_at)}.` : "Com base nas marcações manuais (o PS4 ainda não foi verificado).";
+
+async function copyMissing(p) {
+  const o = other(p), files = missing(p);
+  if (!await ask({ title: `Copiar ${files.length} arquivo(s) para ${panelRef(p)}?`, text: `${fmt(sum(files))} de <span class="mono">${esc(o.data.path)}</span>${freeWarn(p, sum(files))}`,
+    groups: [{ label: "Serão copiados", files: files.map(f => f.name), cls: "add" }], ok: "Copiar" })) return;
+  try { await api("/api/transfer", { op: "copy", src: o.data.path, dst: p.data.path, names: files.map(f => f.name) }); p.renumberAfter = true; toast(`${files.length} arquivo(s) na fila`); pollJobs(); }
+  catch (e) { fail(e); }
+}
+async function deleteInstalled(p) {
+  const files = alreadyInstalled(p);
+  if (!await ask({ title: `Excluir ${files.length} pacote(s) já instalados?`, text: `Libera ${fmt(sum(files))} ${isDrive(p) ? "no HD" : "em " + esc(panelRef(p))}. ${basis()} Não dá para desfazer.`,
+    groups: [{ label: "Serão excluídos", files: files.map(f => f.name), cls: "del" }], ok: "Excluir", danger: true })) return;
+  try { await api("/api/delete", { path: p.data.path, names: files.map(f => f.name) }); toast(`${files.length} excluído(s) · ${fmt(sum(files))} liberados`); await loadAll(); }
+  catch (e) { fail(e); }
+}
+
+// Sincronizar: apaga do disco o que já está no PS4, copia o que ainda não foi instalado e numera a ordem
+async function syncDrive(p) {
+  const o = other(p), dels = alreadyInstalled(p), add = toInstall(p);
+  if (!await ask({
+    title: "Sincronizar o HD com o PS4?",
+    text: `${basis()}<br>Depois da cópia, os arquivos são numerados na ordem de instalação.${freeWarn(p, sum(add), sum(dels))}`,
+    groups: [{ label: `Excluir (já instalados) · ${fmt(sum(dels))}`, files: dels.map(f => f.name), cls: "del" },
+             { label: `Copiar de ${panelRef(o)} (não instalados) · ${fmt(sum(add))}`, files: add.map(f => f.name), cls: "add" }],
+    ok: "Sincronizar",
+  })) return;
+  try {
+    if (dels.length) await api("/api/delete", { path: p.data.path, names: dels.map(f => f.name) });
+    if (add.length) { await api("/api/transfer", { op: "copy", src: o.data.path, dst: p.data.path, names: add.map(f => f.name) }); p.renumberAfter = true; }
+    toast(`${dels.length} excluído(s) · ${add.length} na fila`);
+    await loadAll(); await pollJobs();
+    if (!add.length) await numberInstallOrder(p, false);
+  } catch (e) { fail(e); }
+}
+
+// Ordem de instalação: jogo base, atualizações em versão crescente, DLC; jogos em ordem alfabética
+function installOrder(files) {
+  const rank = { game: 0, update: 1, dlc: 2 };
+  return files.filter(f => f.pkg && f.pkg.title_id).sort((a, b) =>
+    (a.pkg.title || a.pkg.title_id).localeCompare(b.pkg.title || b.pkg.title_id) || a.pkg.title_id.localeCompare(b.pkg.title_id)
+    || rank[a.pkg.kind] - rank[b.pkg.kind] || verNum(a.pkg.version) - verNum(b.pkg.version));
+}
+function orderRenames(p) {
+  const files = installOrder(p.data ? p.data.files : []), pad = Math.max(2, String(files.length).length);
+  return files.map((f, i) => [f.name, String(i + 1).padStart(pad, "0") + "_" + baseName(f.name)]).filter(([a, b]) => a !== b);
+}
+async function numberInstallOrder(p, confirmFirst) {
+  const ren = orderRenames(p);
+  if (!ren.length) { if (confirmFirst) toast("Já está na ordem de instalação"); return; }
+  if (confirmFirst && !await ask({ title: "Numerar na ordem de instalação?",
+    text: "Cada arquivo ganha um número na frente (01_, 02_…): jogo base, depois atualizações, depois DLC.",
+    groups: [{ label: "Novos nomes", files: ren.map(([, b]) => b) }], ok: "Renomear" })) return;
+  try { await api("/api/rename", { path: p.data.path, renames: ren }); toast(`${ren.length} arquivo(s) numerados`); await load(p); render(other(p)); }
+  catch (e) { fail(e); }
+}
+
+// ---------- seletor de pasta ----------
+let pk = { onPick: null, path: "", parent: null };
+async function browse(path) {
+  try {
+    const r = await api("/api/browse?path=" + encodeURIComponent(path));
+    pk.path = r.path; pk.parent = r.parent;
+    $id("pkPath").textContent = r.path || "Locais disponíveis";
+    $id("pkUp").disabled = r.parent === null;
+    $id("pkOk").disabled = !r.path;
+    const ul = $id("pkList");
+    ul.innerHTML = r.dirs.length ? r.dirs.map(d => `<li data-p="${esc(d.path)}">📁 ${esc(d.name)}</li>`).join("")
+      : `<li style="cursor:default" class="muted">Sem subpastas</li>`;
+    ul.querySelectorAll("li[data-p]").forEach(li => li.onclick = () => browse(li.dataset.p));
+  } catch (e) { fail(e); if (path) browse(""); }
+}
+function openPicker(start, onPick) { pk.onPick = onPick; $id("picker").showModal(); browse(start || ""); }
+$id("pkUp").onclick = () => browse(pk.parent || "");
+$id("pkCancel").onclick = () => $id("picker").close();
+$id("pkOk").onclick = () => { $id("picker").close(); pk.onPick(pk.path); };
+
+// ---------- configuração ----------
+let cfgDraft = null;
+function renderSettings() {
+  $id("cfgPkg").textContent = cfgDraft.pkg_dir || "Nenhuma pasta escolhida";
+  const fsOk = fs => /^(exfat|vfat|fat32|fat|msdos)$/i.test(fs || "");
+  $id("cfgDrives").innerHTML = DRIVES.length ? DRIVES.map(d => {
+    const on = cfgDraft.drive && d.mountpoint && cfgDraft.drive.path === d.mountpoint;
+    return `<div class="cfg-drive${on ? " on" : ""}" data-mp="${esc(d.mountpoint)}" data-label="${esc(d.label)}" data-dev="${esc(d.device)}">
+      <input type="radio" name="cfgdrive" ${on ? "checked" : ""} ${d.mountpoint ? "" : "disabled"} aria-label="${esc(d.label || d.device)}">
+      <div class="info"><div class="t">💽 ${esc(d.label || d.device)}</div>
+      <div class="meta">${esc(d.fstype)} · ${fmt(d.size)}${d.model ? " · " + esc(d.model) : ""} · ${d.mountpoint ? esc(d.mountpoint) : "desmontado"}</div>
+      ${fsOk(d.fstype) ? "" : `<div class="small warn-text">Formato ${esc(d.fstype)}: o PS4 não lê. Formate em exFAT (MBR).</div>`}</div>
+      ${d.mountpoint ? "" : `<button class="primary" data-mount="${esc(d.device)}">Montar</button>`}</div>`;
+  }).join("") : `<div class="meta">Nenhum disco externo detectado. Conecte o HD e aguarde alguns segundos.</div>`;
+  $id("cfgDrive").textContent = cfgDraft.drive ? `Selecionado: ${cfgDraft.drive.path}` : "Nenhum HD selecionado";
+  $id("cfgDrives").querySelectorAll(".cfg-drive").forEach(el => el.onclick = () => {
+    if (!el.dataset.mp) return;
+    cfgDraft.drive = { label: el.dataset.label, path: el.dataset.mp }; renderSettings();
+  });
+  $id("cfgDrives").querySelectorAll("[data-mount]").forEach(b => b.onclick = async e => {
+    e.stopPropagation(); b.disabled = true; b.textContent = "Montando…";
+    try { const d = await api("/api/mount", { device: b.dataset.mount }); await refreshDrives(); cfgDraft.drive = { label: d.label, path: d.mountpoint }; renderSettings(); }
+    catch (err) { fail(err); b.disabled = false; b.textContent = "Montar"; }
+  });
+}
+async function openSettings() {
+  closeMenus();
+  const s = (await api("/api/settings").catch(() => CFG.settings)) || {};
+  cfgDraft = { pkg_dir: s.pkg_dir || "", drive: s.drive ? { label: s.drive.label, path: s.drive_path || s.drive.path } : null };
+  $id("cfgPs4").value = s.ps4 || "";
+  await refreshDrives(); renderSettings();
+  $id("settings").showModal();
+}
+$id("cfgPkgPick").onclick = () => openPicker(cfgDraft.pkg_dir, path => { cfgDraft.pkg_dir = path; renderSettings(); });
+$id("cfgDrivePick").onclick = () => openPicker(cfgDraft.drive ? cfgDraft.drive.path : "", path => { cfgDraft.drive = { label: "", path }; renderSettings(); });
+$id("cfgDiscover").onclick = async () => {
+  const b = $id("cfgDiscover"); b.disabled = true; b.textContent = "Procurando…";
+  try {
+    const r = await api("/api/ps4/discover", {});
+    if (r.found.length) { $id("cfgPs4").value = r.found[0].host; toast(`PS4 encontrado em ${r.found[0].host}`); }
+    else toast("Nenhum PS4 encontrado. Ele está ligado e com o FTP do GoldHEN ativo?", true);
+  } catch (e) { fail(e); }
+  finally { b.disabled = false; b.textContent = "📡 Procurar"; }
+};
+$id("cfgCancel").onclick = () => $id("settings").close();
+$id("cfgSave").onclick = async () => {
+  if (!cfgDraft.pkg_dir) return toast("Escolha a pasta dos seus PKGs", true);
+  try {
+    await api("/api/settings", { pkg_dir: cfgDraft.pkg_dir, drive: cfgDraft.drive, ps4: $id("cfgPs4").value });
+    $id("settings").close();
+    CFG = await api("/api/config");
+    await loadInstalled();
+    panels.forEach(p => { p.path = CFG.defaults[p.side]; p.sel.clear(); });
+    await loadAll();
+    toast("Configuração salva");
+  } catch (e) { fail(e); }
+};
+
+function openQr() {
+  closeMenus();
+  const urls = CFG.lan_urls || [];
+  $id("qrBody").innerHTML = urls.length ? urls.map(u => `<div class="qr"><img alt="QR code de ${esc(u)}" src="/api/qr.svg?data=${encodeURIComponent(u)}"><a href="${esc(u)}">${esc(u)}</a></div>`).join("")
+    + `<p class="small muted" style="text-align:center;margin:0">Aponte a câmera do celular para o código. O celular precisa estar na mesma rede Wi-Fi.</p>`
+    : `<p class="muted">O PKG Manager está aceitando conexões só deste computador. Inicie sem <span class="mono">--host 127.0.0.1</span> para usar no celular.</p>`;
+  $id("qrDlg").showModal();
+}
+$id("qrClose").onclick = () => $id("qrDlg").close();
+
+// ---------- fila ----------
+let lastFinished = 0, pollTimer = null;
+async function pollJobs() {
+  clearTimeout(pollTimer);
+  let jobs = [];
+  try { jobs = (await api("/api/jobs")).jobs; } catch {}
+  $id("jobs").hidden = !jobs.length;
+  $id("jobList").innerHTML = jobs.map(j => {
+    const pct = j.size ? 100 * j.done / j.size : 100;
+    const meta = j.status === "running" ? `${fmt(j.done)} de ${fmt(j.size)} · ${fmt(j.speed)}/s` : STATUS[j.status] + (j.error ? ": " + j.error : "");
+    const act = ["queued", "running"].includes(j.status) ? `<button class="ghost small" data-c="${j.id}">Cancelar</button>` : "<span></span>";
+    const cls = ["done", "skipped"].includes(j.status) ? " ok" : ["error", "canceled"].includes(j.status) ? " bad" : "";
+    return `<div class="job"><div><div class="n">${j.op === "move" ? "Mover" : "Copiar"}: ${esc(j.name)}</div><div class="meta">${esc(meta)}</div></div>${act}<div class="bar${cls}"><div style="width:${pct}%"></div></div></div>`;
+  }).join("");
+  document.querySelectorAll("#jobList [data-c]").forEach(b => b.onclick = async () => { await api("/api/jobs/cancel", { id: b.dataset.c }); pollJobs(); });
+
+  // progresso geral (cancelados e com erro ficam de fora)
+  const counted = jobs.filter(j => !["canceled", "error"].includes(j.status));
+  const total = sum(counted), done = counted.reduce((a, j) => a + j.done, 0);
+  const running = jobs.find(j => j.status === "running");
+  const nDone = counted.filter(j => ["done", "skipped"].includes(j.status)).length;
+  const pct = total ? 100 * done / total : 100;
+  const eta = running && running.speed ? `${fmt(running.speed)}/s · ~${Math.max(1, Math.ceil((total - done) / running.speed / 60))} min` : "";
+  $id("jobTotal").innerHTML = counted.length ? `<div class="tt"><span><b>${Math.floor(pct)}%</b> · ${nDone} de ${counted.length} arquivo(s) · ${fmt(done)} de ${fmt(total)}</span><span class="muted">${nDone === counted.length ? "Concluído" : eta}</span></div>
+    <div class="bar${nDone === counted.length ? " ok" : ""}"><div style="width:${pct}%"></div></div>` : "";
+  const active = jobs.filter(j => ["queued", "running"].includes(j.status)).length;
+  $id("cancelAll").hidden = !active;
+  $id("topProgress").hidden = !active;
+  if (active) {
+    $id("tpText").textContent = `Copiando ${Math.min(nDone + 1, counted.length)} de ${counted.length} · ${Math.floor(pct)}% · ${fmt(done)} de ${fmt(total)}${eta ? " · " + eta : ""}`;
+    $id("tpBar").style.width = pct + "%";
+  }
+  const finished = jobs.length - active;
+  if (finished !== lastFinished) {
+    lastFinished = finished;
+    await loadAll();
+    if (!active) for (const x of panels.filter(x => x.renumberAfter && x.data)) { x.renumberAfter = false; await numberInstallOrder(x, false); }
+  }
+  // painel sem disco: tenta de novo (pega a montagem automática quando o HD é plugado)
+  if (panels.some(x => x.error)) {
+    await refreshDrives();
+    for (const x of panels.filter(x => x.error)) await load(x);
+  }
+  pollTimer = setTimeout(pollJobs, active ? 1000 : 5000);
+}
+$id("cancelAll").onclick = async () => {
+  if (!await ask({ title: "Cancelar todas as cópias?", text: "Os arquivos que ainda não terminaram são descartados.", ok: "Cancelar cópias", danger: true })) return;
+  const { jobs } = await api("/api/jobs");
+  for (const j of jobs) if (["queued", "running"].includes(j.status)) await api("/api/jobs/cancel", { id: j.id });
+  pollJobs();
+};
+$id("clearJobs").onclick = async () => { await api("/api/jobs/clear", {}); lastFinished = 0; pollJobs(); };
+
+// ---------- início ----------
+$id("scan").onclick = scanPs4;
+$id("discover").onclick = discoverPs4;
+$id("openLib").onclick = openLibrary;
+$id("openDrives").onclick = openDrives;
+$id("openSettings").onclick = openSettings;
+$id("openQr").onclick = openQr;
+$id("refreshAll").onclick = () => { closeMenus(); loadAll(); };
+$id("libClose").onclick = () => $id("lib").close();
+$id("drivesClose").onclick = () => $id("drivesDlg").close();
+const sf = $id("stateFilter");
+sf.value = stateFilter;
+sf.onchange = () => { stateFilter = sf.value; store.set("pkgman.state", stateFilter); panels.forEach(render); };
+
+(async () => {
+  try { CFG = await api("/api/config"); } catch (e) { fail(e); }
+  $id("ver").textContent = "v" + (CFG.version || "?");
+  panels.forEach(p => p.path = CFG.defaults[p.side] || "");
+  await refreshDrives(); await loadInstalled(); await loadAll(); pollJobs();
+  if (CFG.settings && !CFG.settings.configured) openSettings();
+})();
+</script>
+</body>
+</html>
