@@ -9,6 +9,8 @@
 <style>
 :root { color-scheme: dark; --panel: rgba(255,255,255,.06); --text: #fff; --muted: rgba(255,255,255,.65); --border: rgba(255,255,255,.14); --accent: #2f8cff; --ok: #4ade80; }
 * { box-sizing: border-box; }
+svg.i { width: 1.25em; height: 1.25em; fill: currentColor; vertical-align: -0.25em; }
+/* Ícones: Material Design Icons (pictogrammers.com/library/mdi), licença Apache 2.0 */
 body { margin: 0; min-height: 100vh; display: grid; place-items: center; color: var(--text); padding: 16px;
   font: 300 15px/1.5 "Segoe UI", "Helvetica Neue", system-ui, -apple-system, Roboto, sans-serif;
   background: radial-gradient(ellipse 80% 60% at 15% -10%, #1d63c9 0%, transparent 60%),
@@ -46,12 +48,12 @@ a.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   </div>
   <div class="cols">
     <section class="opt">
-      <h2>💻 Neste computador</h2>
+      <h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4,6H20V16H4M20,18A2,2 0 0,0 22,16V6C22,4.89 21.1,4 20,4H4C2.89,4 2,4.89 2,6V16A2,2 0 0,0 4,18H0V20H24V18H20Z"/></svg> Neste computador</h2>
       <p>Abra a interface aqui mesmo, no navegador.</p>
       <a class="btn" href="/">Abrir PKG Manager</a>
     </section>
     <section class="opt" id="lan">
-      <h2>📱 No celular ou outro PC</h2>
+      <h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17,19H7V5H17M17,1H7C5.89,1 5,1.89 5,3V21A2,2 0 0,0 7,23H17A2,2 0 0,0 19,21V3C19,1.89 18.1,1 17,1Z"/></svg> No celular ou outro PC</h2>
       <p>Carregando endereço da rede…</p>
     </section>
   </div>
@@ -63,7 +65,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;"
 fetch("/api/config").then(r => r.json()).then(cfg => {
   document.getElementById("status").textContent = `Versão ${cfg.version} rodando neste computador`;
   const urls = cfg.lan_urls || [], lan = document.getElementById("lan");
-  lan.innerHTML = `<h2>📱 No celular ou outro PC</h2>` + (urls.length
+  lan.innerHTML = `<h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17,19H7V5H17M17,1H7C5.89,1 5,1.89 5,3V21A2,2 0 0,0 7,23H17A2,2 0 0,0 19,21V3C19,1.89 18.1,1 17,1Z"/></svg> No celular ou outro PC</h2>` + (urls.length
     ? `<p>Aponte a câmera do celular para o código. Ele precisa estar na mesma rede Wi-Fi.</p>` +
       urls.map(u => `<img class="qr" alt="QR code de ${esc(u)}" src="/api/qr.svg?data=${encodeURIComponent(u)}"><div class="url">${esc(u)}</div>`).join("") +
       (cfg.password ? `<p>Será pedida a senha configurada ao iniciar.</p>` : "")

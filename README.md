@@ -32,7 +32,7 @@ Não precisa instalar nada: se faltar o Python, o script de inicialização ofer
 
 ### 1. Baixe o PKG Manager
 
-Clique em **Code → Download ZIP** nesta página e descompacte, ou:
+Clique em **Code > Download ZIP** nesta página e descompacte, ou:
 
 ```bash
 git clone https://github.com/leofazanaro/PS4_PKG_MANAGER.git
@@ -43,7 +43,7 @@ git clone https://github.com/leofazanaro/PS4_PKG_MANAGER.git
 | Sistema | Como abrir |
 |---|---|
 | Windows | Dois cliques em **`Iniciar-Windows.bat`** |
-| macOS | Dois cliques em **`Iniciar-macOS.command`** (na primeira vez: botão direito → Abrir) |
+| macOS | Dois cliques em **`Iniciar-macOS.command`** (na primeira vez: botão direito > Abrir) |
 | Linux | `./iniciar-linux.sh` |
 
 Se o computador não tiver o Python 3.8 ou mais novo, o script pergunta se pode instalar e cuida disso
@@ -62,7 +62,7 @@ A tela de configuração abre sozinha:
 2. **HD externo**: o disco que você liga no PS4.
 3. **PS4** (opcional): o IP do console, ou clique em **Procurar** para achar sozinho.
 
-Dá para mudar depois em **⋯ → Configuração**.
+Dá para mudar depois no menu de três pontos, em **Configuração**.
 
 ## Preparando o PS4 e o HD
 
@@ -117,6 +117,8 @@ PlayStation e PS4 são marcas da Sony Interactive Entertainment. Este projeto n�
 ## Licença
 
 [MIT](LICENSE)
+
+Ícones: [Material Design Icons](https://pictogrammers.com/library/mdi/), da comunidade Pictogrammers, sob a licença Apache 2.0.
 
 ---
 
