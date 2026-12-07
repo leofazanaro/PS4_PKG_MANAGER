@@ -26,6 +26,7 @@ Não precisa instalar nada além do Python.
 - **Lê os pacotes de verdade**: título, ID (CUSA…), versão, tipo (jogo, atualização, DLC) e capa vêm de dentro do `.pkg`, não do nome do arquivo.
 - **Agrupa por jogo**: as atualizações e DLCs aparecem embaixo do jogo base.
 - **Verifica o PS4 pela rede**: conecta no FTP do GoldHEN, lista o que está instalado (incluindo a versão das atualizações) e marca cada pacote como *No PS4*, *Instalando* ou *Não instalada*. Acha o PS4 na rede sozinho, mesmo que o IP mude.
+- **Fila de instalação do PS4 em tempo real**: mostra o que o console está copiando (com porcentagem e velocidade) e o que já foi transferido e espera ser aplicado.
 - **Sincroniza o HD com um clique**: apaga do HD o que já foi instalado, copia o que ainda falta e numera os arquivos na ordem certa de instalação (`01_jogo`, `02_atualização`…).
 - **Copia com segurança**: fila de cópias com barra de progresso, velocidade e tempo restante. Cada arquivo é gravado como `.part` e só ganha o nome final depois de conferido.
 - **Discos externos**: mostra os discos conectados, monta automaticamente no Linux e ejeta com segurança.

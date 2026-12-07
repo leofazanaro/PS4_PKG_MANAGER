@@ -122,6 +122,7 @@ tr.child:not(.last) .branch::after { content: ""; position: absolute; left: 0; t
 .chip.s-installed { color: var(--ok); border: 1px solid var(--ok); }
 .chip.s-installing { color: var(--warn); border: 1px solid var(--warn); }
 .chip.s-pending { color: var(--update); border: 1px solid var(--update); }
+.chip.s-queued { color: var(--warn); border: 1px solid var(--warn); }
 .mobile-kind { display: none; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
 .mobile-kind .chip { display: inline-block; margin-top: 0; }
 @media (max-width: 640px) {
@@ -169,7 +170,14 @@ dialog ul.dirs { list-style: none; margin: 0; padding: 0; border: 1px solid var(
 dialog ul.dirs li { padding: 9px 12px; border-bottom: 1px solid var(--border); cursor: pointer; font-size: 13px; overflow-wrap: anywhere; }
 dialog ul.dirs li:last-child { border-bottom: 0; }
 dialog ul.dirs li:hover { background: var(--row-hover); }
-#lib { width: min(760px, calc(100vw - 32px)); }
+#lib, #queueDlg { width: min(760px, calc(100vw - 32px)); }
+.qitem { display: grid; grid-template-columns: 52px 1fr auto; gap: 6px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.qitem:last-child { border-bottom: 0; }
+.qitem .bar { grid-column: 2 / -1; height: 8px; }
+.qitem .num { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
+.qstate { font-size: 12px; font-weight: 600; }
+.qstate.copying { color: var(--accent); } .qstate.waiting_apply { color: var(--warn); } .qstate.done { color: var(--ok); } .qstate.waiting { color: var(--muted); }
+.hint-box { font-size: 12px; color: var(--muted); background: var(--child-bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
 .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 input[type=text] { padding: 7px 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg); min-width: 0; }
 .cfg { display: grid; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
@@ -205,6 +213,7 @@ footer { text-align: center; color: var(--muted); font-size: 12px; padding: 4px 
       <summary aria-label="Mais opções">⋯</summary>
       <div class="items">
         <button id="discover">📡 Procurar PS4 na rede</button>
+        <button id="openQueue">📥 Fila de instalação do PS4</button>
         <button id="openLib">📚 Biblioteca do PS4</button>
         <hr>
         <button id="openDrives">💽 Discos externos</button>
@@ -286,6 +295,12 @@ footer { text-align: center; color: var(--muted); font-size: 12px; padding: 4px 
   <div id="drivesBody"></div>
 </dialog>
 
+<dialog id="queueDlg">
+  <div class="dh"><h2>Fila de instalação do PS4</h2><span class="small muted" id="qStatus"></span><button id="queueClose">Fechar</button></div>
+  <div class="db" id="queueBody"></div>
+  <div class="df" style="justify-content:space-between"><label class="row small"><input type="checkbox" id="qShowDone"> Mostrar concluídas</label><span class="small muted">Atualiza sozinha a cada 3 segundos</span></div>
+</dialog>
+
 <dialog id="lib">
   <div class="dh"><h2>Biblioteca do PS4</h2><button id="libClose">Fechar</button></div>
   <div id="libBody" class="list" style="max-height:65vh"></div>
@@ -332,7 +347,7 @@ footer { text-align: center; color: var(--muted); font-size: 12px; padding: 4px 
 "use strict";
 const KIND = { game: "Jogo", update: "Atualização", dlc: "DLC" };
 const PLURAL = { game: "jogos", update: "atualizações", dlc: "DLCs" };
-const CHIP = { installed: "✓ No PS4", installing: "⏳ Instalando", pending: "⬆ Não instalada", "": "+ Marcar como instalado" };
+const CHIP = { installed: "✓ No PS4", installing: "⏳ Instalando", queued: "⏳ Na fila do PS4", pending: "⬆ Não instalada", "": "+ Marcar como instalado" };
 const STATUS = { queued: "Na fila", running: "Copiando", done: "Concluído", skipped: "Já existia", error: "Erro", canceled: "Cancelado" };
 
 const $id = id => document.getElementById(id);
@@ -390,13 +405,16 @@ let INST = { checked_at: null, titles: {} };
 let ps4Online = null;
 let stateFilter = store.get("pkgman.state") || "all";
 
-// installed | installing | pending (atualização mais nova que a instalada) | ""
+// installed | installing | queued (atualização transferida, esperando o PS4 aplicar) | pending (atualização mais nova que a instalada) | ""
 function ps4State(f) {
   if (!f.pkg || !f.pkg.title_id) return "";
   const t = INST.titles[f.pkg.title_id];
   if (!t) return "";
   if (f.pkg.kind === "game") return t.app_size && t.app_size < f.size ? "installing" : "installed";
-  if (f.pkg.kind === "update") return verNum(t.version) >= verNum(f.pkg.version) ? "installed" : "pending";
+  if (f.pkg.kind === "update") {
+    if (verNum(t.version) >= verNum(f.pkg.version)) return "installed";
+    return (INST.queue || []).some(q => q.kind === "update" && q.size === f.size) ? "queued" : "pending";
+  }
   if (f.pkg.kind === "dlc") return (t.dlc || []).includes(f.pkg.content_id.slice(-16)) ? "installed" : "";
   return "";
 }
@@ -406,7 +424,7 @@ function passesState(f) {
   const st = ps4State(f);
   if (stateFilter === "installed") return st === "installed";
   if (stateFilter === "notinstalled") return st !== "installed";
-  return st === "pending";
+  return st === "pending" || st === "queued";
 }
 function renderPs4() {
   const n = Object.keys(INST.titles).length;
@@ -630,7 +648,11 @@ function render(p) {
     list.querySelectorAll(".tog").forEach(b => b.onclick = e => {
       e.stopPropagation(); const t = b.dataset.tid; p.closed.has(t) ? p.closed.delete(t) : p.closed.add(t); render(p);
     });
-    list.querySelectorAll("[data-chip]").forEach(b => b.onclick = e => { e.stopPropagation(); toggleInstalled(d.files.find(f => f.name === b.dataset.chip)); });
+    list.querySelectorAll("[data-chip]").forEach(b => b.onclick = e => {
+      e.stopPropagation();
+      const f = d.files.find(x => x.name === b.dataset.chip);
+      ps4State(f) === "queued" ? openQueue() : toggleInstalled(f);
+    });
     list.querySelectorAll("tr.f").forEach(tr => tr.onclick = () => { const n = tr.dataset.name; p.sel.has(n) ? p.sel.delete(n) : p.sel.add(n); render(p); });
   }
 
@@ -839,6 +861,64 @@ $id("cfgSave").onclick = async () => {
   } catch (e) { fail(e); }
 };
 
+// ---------- fila de instalação do PS4 (tempo real) ----------
+const QSTATE = { copying: "Copiando para o PS4", waiting_apply: "Transferido · esperando o PS4 aplicar", waiting: "Aguardando na fila", done: "Concluído" };
+let qTimer = null, qPrev = {};
+async function pollQueue() {
+  clearTimeout(qTimer);
+  if (!$id("queueDlg").open) return;
+  try {
+    const r = await api("/api/ps4/queue");
+    renderQueue(r);
+    $id("qStatus").textContent = `PS4 ${r.host} · ${new Date(r.time * 1000).toLocaleTimeString("pt-BR")}`;
+  } catch (e) {
+    $id("queueBody").innerHTML = `<div class="err">${esc(e.message)}</div><div class="hint-box">O PS4 precisa estar ligado, na mesma rede e com o FTP do GoldHEN ativo.</div>`;
+  }
+  qTimer = setTimeout(pollQueue, 3000);
+}
+function renderQueue(r) {
+  const showDone = $id("qShowDone").checked;
+  const order = { copying: 0, waiting_apply: 1, waiting: 2, done: 3 };
+  const items = r.items.filter(i => showDone || i.status !== "done").sort((a, b) => order[a.status] - order[b.status] || b.task.localeCompare(a.task));
+  const local = panels.flatMap(p => p.data ? p.data.files.filter(f => f.pkg).map(f => ({ f, dir: p.data.path })) : []);
+  const now = r.time;
+  const html = items.map(i => {
+    const m = local.find(x => x.f.pkg.content_id === i.content_id && x.f.size === i.total), f = m && m.f;
+    // a capa da tarefa no PS4 costuma ser o ícone do instalador; a do .pkg local é a do jogo
+    const cover = f && f.pkg.has_icon ? iconUrl(m.dir, f) : `/api/ps4/task-icon?task=${encodeURIComponent(i.task)}`;
+    const title = i.title || (f && f.pkg.title) || i.title_id;
+    const ver = f && f.pkg.version ? " v" + f.pkg.version : "";
+    const cur = i.current == null ? (i.status === "done" ? i.total : 0) : i.current;
+    const pct = i.total ? 100 * cur / i.total : 0;
+    // velocidade pela diferença entre duas leituras
+    const prev = qPrev[i.task]; let speed = "";
+    if (i.status === "copying" && prev && now > prev.t && cur > prev.v) {
+      const bps = (cur - prev.v) / (now - prev.t);
+      speed = ` · ${fmt(bps)}/s · ~${Math.max(1, Math.ceil((i.total - cur) / bps / 60))} min`;
+    }
+    qPrev[i.task] = { v: cur, t: now };
+    return `<div class="qitem"><img class="cover" alt="" src="${cover}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'cover'}))">
+      <div><div class="t">${esc(title)}${esc(ver)}</div><div class="meta"><span class="badge k-${i.kind}">${KIND[i.kind] || i.kind}</span> ${esc(i.title_id)} · ${esc(i.source.split("/").pop())}</div>
+      <div class="qstate ${i.status}">${QSTATE[i.status]}${speed}</div></div>
+      <div class="num">${i.status === "copying" ? `${Math.floor(pct)}%<br><span class="muted small">${fmt(cur)} de ${fmt(i.total)}</span>` : fmt(i.total)}</div>
+      <div class="bar${i.status === "done" ? " ok" : ""}"><div style="width:${pct}%"></div></div></div>`;
+  }).join("");
+  const stuck = r.items.some(i => i.status === "waiting_apply");
+  $id("queueBody").innerHTML = (html || `<div class="empty">Nenhuma instalação em andamento.</div>`) + (stuck ? `<div class="hint-box">
+    <b>Transferido · esperando o PS4 aplicar</b>: o pacote já foi copiado inteiro para o console. O PS4 aplica um pacote por vez,
+    então ele espera as outras instalações terminarem; também pode esperar o jogo ser fechado. Acompanhe em <b>Notificações → Downloads</b> no PS4.
+    Se ficar parado por muito tempo sem nada mais instalando, reinicie o console. Uma atualização que nunca é aplicada costuma ser de
+    outra região ou versão do jogo instalado.</div>` : "");
+}
+function openQueue() {
+  closeMenus(); qPrev = {};
+  $id("queueBody").innerHTML = `<div class="empty">Lendo a fila do PS4…</div>`;
+  $id("queueDlg").showModal(); pollQueue();
+}
+$id("queueClose").onclick = () => { $id("queueDlg").close(); clearTimeout(qTimer); };
+$id("queueDlg").addEventListener("close", () => clearTimeout(qTimer));
+$id("qShowDone").onchange = pollQueue;
+
 function openQr() {
   closeMenus();
   const urls = CFG.lan_urls || [];
@@ -906,6 +986,7 @@ $id("clearJobs").onclick = async () => { await api("/api/jobs/clear", {}); lastF
 $id("scan").onclick = scanPs4;
 $id("discover").onclick = discoverPs4;
 $id("openLib").onclick = openLibrary;
+$id("openQueue").onclick = openQueue;
 $id("openDrives").onclick = openDrives;
 $id("openSettings").onclick = openSettings;
 $id("openQr").onclick = openQr;

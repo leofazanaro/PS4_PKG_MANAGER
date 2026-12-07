@@ -19,6 +19,7 @@ import json
 import os
 import platform
 import plistlib
+import re
 import shutil
 import socket
 import struct
@@ -701,15 +702,111 @@ def scan_ps4():
                 "dlc": ftp_ls(ftp, f"/user/addcont/{tid}") if tid in addcont else [],
                 "source": "ps4",
             }
+        # Atualizações transferidas mas ainda não aplicadas ficam na fila de instalação do sistema
+        # (/user/bgft/task/N/patch.pkg). A tarefa não diz o jogo; a interface casa pelo tamanho do .pkg.
+        queue = []
+        for task in ftp_ls(ftp, "/user/bgft/task"):
+            try:
+                queue.append({"task": task, "kind": "update", "size": ftp.size(f"/user/bgft/task/{task}/patch.pkg")})
+            except ftplib.error_perm:
+                pass
     with _installed_lock:
         data = load_installed()
         # marcações manuais de jogos que o PS4 não listou continuam valendo
         for tid, t in data["titles"].items():
             if t.get("source") == "manual" and tid not in titles:
                 titles[tid] = t
-        data = {"checked_at": time.strftime("%Y-%m-%dT%H:%M:%S"), "titles": titles}
+        data = {"checked_at": time.strftime("%Y-%m-%dT%H:%M:%S"), "titles": titles, "queue": queue}
         save_installed(data)
     return load_installed()
+
+
+# ---------- fila de instalação do PS4 ----------
+
+_queue_lock = threading.Lock()
+_task_meta: dict = {}   # tarefa -> dados fixos lidos do d0.pdb
+_task_icons: dict = {}  # tarefa -> icon.png
+CID_RE = re.compile(rb"[A-Z]{2}\d{4}-[A-Z]{4}\d{5}_\d\d-[A-Z0-9]{16}")
+PIECES_RE = re.compile(rb'\{"numberOfSplitFiles".*?\]\}')
+DEST_RE = re.compile(rb"/user/bgft/task/[0-9a-fA-F]+/(\w+)\.pkg")
+
+
+def _ftp():
+    ftp = ftplib.FTP()
+    ftp.connect(PS4["host"], PS4["port"], timeout=10)
+    ftp.login()
+    return ftp
+
+
+def _task_info(ftp, task):
+    """Lê o d0.pdb da tarefa: Content ID, arquivo de origem, tamanho total e destino."""
+    if task in _task_meta:
+        return _task_meta[task]
+    buf = io.BytesIO()
+    try:
+        ftp.retrbinary(f"RETR /user/bgft/task/{task}/d0.pdb", buf.write)
+    except ftplib.error_perm:
+        return None
+    raw = buf.getvalue()
+    cid = CID_RE.search(raw)
+    pieces = PIECES_RE.search(raw)
+    dest = DEST_RE.search(raw)
+    if not (cid and pieces and dest):
+        return None
+    try:
+        p = json.loads(pieces.group(0))["pieces"]
+    except (ValueError, KeyError):
+        return None
+    name = dest.group(1).decode()
+    info = {
+        "task": task, "content_id": cid.group(0).decode(), "title_id": cid.group(0).decode()[7:16],
+        "kind": {"app": "game", "patch": "update", "ac": "dlc"}.get(name, name),
+        "total": sum(x.get("fileSize", 0) for x in p),
+        "source": p[0].get("url", "").replace("\\/", "/") if p else "",
+        "dest": dest.group(0).decode(),
+    }
+    _task_meta[task] = info
+    return info
+
+
+def ps4_queue():
+    """Estado atual da fila de instalação do PS4 (pacotes sendo copiados ou esperando aplicar)."""
+    if not PS4["host"]:
+        raise BadPath("PS4 não configurado")
+    installed = load_installed().get("titles", {})
+    with _queue_lock, _ftp() as ftp:
+        apps = set(ftp_ls(ftp, "/user/app"))
+        patches = set(ftp_ls(ftp, "/user/patch"))
+        items = []
+        for task in sorted(ftp_ls(ftp, "/user/bgft/task")):
+            info = _task_info(ftp, task)
+            if not info:
+                continue
+            item = dict(info, title=(installed.get(info["title_id"]) or {}).get("title", ""), current=None)
+            try:
+                item["current"] = ftp.size(info["dest"])
+            except ftplib.error_perm:
+                pass
+            tid = info["title_id"]
+            if item["current"] is not None:
+                item["status"] = "copying" if item["current"] < info["total"] else "waiting_apply"
+            elif (info["kind"] == "game" and tid in apps) or (info["kind"] == "update" and tid in patches):
+                item["status"] = "done"
+            else:
+                item["status"] = "waiting"
+            items.append(item)
+    return {"host": PS4["host"], "time": time.time(), "items": items}
+
+
+def ps4_task_icon(task):
+    if not re.fullmatch(r"[0-9a-fA-F]{1,16}", task or ""):
+        raise BadPath("tarefa inválida")
+    if task not in _task_icons:
+        buf = io.BytesIO()
+        with _queue_lock, _ftp() as ftp:
+            ftp.retrbinary(f"RETR /user/bgft/task/{task}/icon.png", buf.write)
+        _task_icons[task] = buf.getvalue()
+    return _task_icons[task]
 
 
 def mark_installed(body):
@@ -818,6 +915,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/installed": load_installed,
             "/api/drives": lambda: {"drives": list_drives()},
             "/api/settings": public_settings,
+            "/api/ps4/queue": ps4_queue,
         }
         if u.path == "/":
             return self._page("index.html")
@@ -831,6 +929,12 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as e:
                 return self._send(400, {"error": str(e)})
             return self._send(200, svg.encode(), "image/svg+xml", cache="max-age=3600")
+        if u.path == "/api/ps4/task-icon":
+            try:
+                data = ps4_task_icon(q.get("task", ""))
+            except (BadPath, OSError, ftplib.Error) as e:
+                return self._send(404, {"error": str(e)})
+            return self._send(200, data, "image/png", cache="max-age=86400")
         if u.path == "/api/icon":
             try:
                 data = pkg_icon(q.get("path", ""), q.get("name", ""))
@@ -883,6 +987,16 @@ class Handler(BaseHTTPRequestHandler):
         if p in routes:
             return self._handle(routes[p])
         self._send(404, {"error": "não encontrado"})
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        # navegadores fecham conexões o tempo todo (aba fechada, celular bloqueado): não é erro
+        if isinstance(sys.exc_info()[1], (ConnectionResetError, BrokenPipeError, ConnectionAbortedError, TimeoutError)):
+            return
+        super().handle_error(request, client_address)
 
 
 def default_roots():
@@ -940,7 +1054,7 @@ def main():
         threading.Thread(target=automount_loop, daemon=True).start()
 
     try:
-        server = ThreadingHTTPServer((a.host, a.port), Handler)
+        server = Server((a.host, a.port), Handler)
     except OSError as e:
         sys.exit(f"Não consegui usar a porta {a.port} ({e}). O PKG Manager já está aberto? Tente --port 8801.")
     local = f"http://localhost:{a.port}"
