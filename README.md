@@ -5,7 +5,7 @@ Mostra capa, nome, versão e tipo de cada pacote, descobre pela rede o que já e
 e mantém o HD externo só com o que ainda falta instalar.
 
 Funciona em **Windows, macOS e Linux** e roda no navegador de qualquer aparelho da sua rede, inclusive no celular.
-Não precisa instalar nada além do Python.
+Não precisa instalar nada: se faltar o Python, o script de inicialização oferece instalar.
 
 ![Tela principal](docs/principal.png)
 
@@ -36,12 +36,7 @@ Não precisa instalar nada além do Python.
 
 ## Como usar
 
-### 1. Instale o Python 3.8 ou mais novo
-
-- **Windows / macOS**: baixe em [python.org/downloads](https://www.python.org/downloads/). No Windows, marque **"Add python.exe to PATH"** na instalação.
-- **Linux**: quase sempre já vem instalado (`python3 --version`).
-
-### 2. Baixe o PKG Manager
+### 1. Baixe o PKG Manager
 
 Clique em **Code → Download ZIP** nesta página e descompacte, ou:
 
@@ -49,7 +44,7 @@ Clique em **Code → Download ZIP** nesta página e descompacte, ou:
 git clone https://github.com/leofazanaro/PS4_PKG_MANAGER.git
 ```
 
-### 3. Abra
+### 2. Abra
 
 | Sistema | Como abrir |
 |---|---|
@@ -57,12 +52,15 @@ git clone https://github.com/leofazanaro/PS4_PKG_MANAGER.git
 | macOS | Dois cliques em **`Iniciar-macOS.command`** (na primeira vez: botão direito → Abrir) |
 | Linux | `./iniciar-linux.sh` |
 
-O navegador abre a página inicial. Dali você entra na interface neste computador ou aponta a câmera do celular para o QR code.
+Se o computador não tiver o Python 3.8 ou mais novo, o script pergunta se pode instalar e cuida disso
+(Windows pelo `winget`, macOS pelo Homebrew ou pelo instalador oficial, Linux pelo gerenciador de pacotes da distribuição).
+
+Depois o navegador abre a página inicial. Dali você entra na interface neste computador ou aponta a câmera do celular para o QR code.
 Deixe a janela do PKG Manager aberta enquanto usa.
 
 > **Windows:** na primeira vez, o Firewall pode perguntar se o Python pode acessar a rede. Permita em **redes privadas** para usar pelo celular.
 
-### 4. Configure (só na primeira vez)
+### 3. Configure (só na primeira vez)
 
 A tela de configuração abre sozinha:
 
@@ -131,7 +129,7 @@ PlayStation e PS4 são marcas da Sony Interactive Entertainment. Este projeto n�
 ### English
 
 **PS4 PKG Manager** is a dependency-free web UI (Python 3.8+, Windows/macOS/Linux) to organize PS4 `.pkg` files between your computer,
-an external drive and the console. It reads title, ID, version, type and cover art from inside each package, checks what is installed
+an external drive and the console. The launch scripts offer to install Python if it is missing. It reads title, ID, version, type and cover art from inside each package, checks what is installed
 on the PS4 through the GoldHEN FTP server (port 2121, auto-discovered on the LAN), and syncs the external drive in one click: it deletes
 what is already installed, copies what is missing and numbers the files in install order. Start it with `Iniciar-Windows.bat`,
 `Iniciar-macOS.command` or `./iniciar-linux.sh`; the start page shows a QR code to open it on your phone. The UI is in Brazilian Portuguese.
