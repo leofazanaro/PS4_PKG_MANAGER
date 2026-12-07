@@ -7,28 +7,21 @@
 <title>PKG Manager</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='7' width='26' height='18' rx='4' fill='%232563eb'/%3E%3Cpath d='M11 13v6M8 16h6' stroke='white' stroke-width='2.2' stroke-linecap='round'/%3E%3Ccircle cx='21' cy='14' r='1.6' fill='white'/%3E%3Ccircle cx='23.5' cy='18' r='1.6' fill='white'/%3E%3C/svg%3E">
 <style>
+/* Tema inspirado no painel do PS4: azul profundo, vidro translúcido, letras finas e foco com brilho branco */
 :root {
-  --bg: #f4f5f7; --panel: #ffffff; --text: #1c1e21; --muted: #6b7280; --border: #e2e4e8;
-  --accent: #2563eb; --accent-text: #fff; --danger: #dc2626; --ok: #16a34a; --warn: #b45309;
-  --row-hover: #f3f6fd; --row-sel: #e0eaff; --bar: #e5e7eb; --child-bg: #f8f9fb; --shadow: 0 8px 24px rgba(0,0,0,.12);
-  --game: #2563eb; --update: #7c3aed; --dlc: #0e7490; --other: #6b7280;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #111317; --panel: #1a1d23; --text: #e6e8eb; --muted: #9aa1ab; --border: #2b2f37;
-    --accent: #3b82f6; --row-hover: #20242c; --row-sel: #1e2a44; --bar: #2b2f37; --child-bg: #16191e;
-    --ok: #22c55e; --warn: #f59e0b; --danger: #f87171; --shadow: 0 8px 24px rgba(0,0,0,.5);
-    --game: #60a5fa; --update: #a78bfa; --dlc: #22d3ee; --other: #9aa1ab;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #111317; --panel: #1a1d23; --text: #e6e8eb; --muted: #9aa1ab; --border: #2b2f37;
-  --accent: #3b82f6; --row-hover: #20242c; --row-sel: #1e2a44; --bar: #2b2f37; --child-bg: #16191e;
-  --ok: #22c55e; --warn: #f59e0b; --danger: #f87171; --shadow: 0 8px 24px rgba(0,0,0,.5);
-  --game: #60a5fa; --update: #a78bfa; --dlc: #22d3ee; --other: #9aa1ab;
+  color-scheme: dark;
+  --bg: #031433; --panel: rgba(255,255,255,.055); --panel-solid: #0b2350; --text: #ffffff; --muted: rgba(255,255,255,.62); --border: rgba(255,255,255,.13);
+  --accent: #2f8cff; --accent-text: #fff; --danger: #ff6b6b; --ok: #4ade80; --warn: #fbbf24;
+  --row-hover: rgba(255,255,255,.07); --row-sel: rgba(47,140,255,.26); --bar: rgba(255,255,255,.14); --child-bg: rgba(0,0,0,.16);
+  --shadow: 0 12px 40px rgba(0,0,0,.45); --glow: 0 0 0 2px #fff, 0 0 22px rgba(255,255,255,.45);
+  --game: #7cc4ff; --update: #c9b2ff; --dlc: #67e8f9; --other: rgba(255,255,255,.6);
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { margin: 0; min-height: 100vh; color: var(--text); font: 300 14px/1.45 "Segoe UI", "Helvetica Neue", system-ui, -apple-system, Roboto, sans-serif;
+  background: radial-gradient(ellipse 80% 60% at 15% -10%, #1d63c9 0%, transparent 60%),
+              radial-gradient(ellipse 70% 60% at 100% 110%, #0a3f9a 0%, transparent 65%),
+              linear-gradient(160deg, #021437 0%, #052a6e 48%, #01102b 100%);
+  background-attachment: fixed; background-color: var(--bg); }
 button, select, input { font: inherit; color: inherit; }
 button { border: 1px solid var(--border); background: var(--panel); border-radius: 7px; padding: 6px 11px; cursor: pointer; white-space: nowrap; }
 button:hover:not(:disabled) { border-color: var(--accent); }
@@ -84,6 +77,13 @@ main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 16px
 .menu .items button { border: 0; text-align: left; border-radius: 6px; padding: 8px 10px; white-space: normal; }
 .menu .items button:hover:not(:disabled) { background: var(--row-hover); }
 .menu .items hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
+/* celular: o menu vira um painel fixo embaixo da tela, para nunca sair pela lateral */
+@media (max-width: 640px) {
+  .menu[open]::before { content: ""; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 40; }
+  .menu .items { position: fixed; left: 8px; right: 8px; top: auto; bottom: 8px; min-width: 0; z-index: 41;
+    max-height: 70vh; overflow: auto; padding: 8px; border-radius: 14px; }
+  .menu .items button { padding: 13px 12px; font-size: 15px; }
+}
 .list { overflow: auto; max-height: calc(100vh - 380px); min-height: 220px; }
 @media (max-width: 960px) { .list { max-height: 65vh; } }
 table { width: 100%; border-collapse: collapse; }
@@ -196,6 +196,50 @@ input[type=text] { padding: 7px 9px; border: 1px solid var(--border); border-rad
 #toast.on { opacity: 1; transform: translateX(-50%); }
 #toast.bad { background: var(--danger); color: #fff; }
 footer { text-align: center; color: var(--muted); font-size: 12px; padding: 4px 16px 24px; }
+
+/* ---------- tema PS4 ---------- */
+body::before { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse 60% 16% at 30% 72%, rgba(140,200,255,.17), transparent 70%),
+              radial-gradient(ellipse 45% 10% at 72% 64%, rgba(255,255,255,.10), transparent 70%),
+              radial-gradient(ellipse 70% 12% at 55% 82%, rgba(80,150,255,.14), transparent 70%);
+  filter: blur(8px); animation: drift 28s ease-in-out infinite alternate; }
+@keyframes drift { from { transform: translate3d(-5%, 1%, 0) rotate(-3deg); } to { transform: translate3d(5%, -3%, 0) rotate(2deg); } }
+@media (prefers-reduced-motion: reduce) { body::before { animation: none; } }
+.panel, .ps4card, #jobs { background: var(--panel); border-color: var(--border); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%); }
+dialog, .menu .items, #topProgress { background: rgba(9, 30, 74, .96); border-color: var(--border); color: var(--text); backdrop-filter: blur(18px); }
+.menu summary { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.16); color: #fff; }
+button { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.16); color: #fff; transition: background .15s, color .15s, box-shadow .15s; }
+button:hover:not(:disabled), .menu summary:hover { background: #fff; color: #06204f; border-color: #fff; box-shadow: 0 0 16px rgba(255,255,255,.35); }
+.menu .items button:hover:not(:disabled) { background: #fff; color: #06204f; }
+button.primary { background: linear-gradient(180deg, #3d97ff, #1764d8); border-color: transparent; color: #fff; }
+button.primary:hover:not(:disabled) { background: #fff; color: #06204f; }
+button.danger { color: #ff9a9a; }
+button.danger:hover:not(:disabled) { background: var(--danger); color: #fff; border-color: var(--danger); box-shadow: 0 0 16px rgba(255,107,107,.4); }
+button.danger.solid { background: var(--danger); }
+button.ghost { background: transparent; }
+input[type=search], input[type=text], select { background: rgba(0,0,0,.28); border-color: rgba(255,255,255,.16); color: #fff; }
+input::placeholder { color: rgba(255,255,255,.45); }
+select option { background: #0b2350; color: #fff; }
+.brand h1 { font-size: 26px; font-weight: 300; letter-spacing: .02em; }
+.brand .ver { border-color: rgba(255,255,255,.25); }
+.clock { font-size: 24px; font-weight: 300; letter-spacing: .03em; font-variant-numeric: tabular-nums; }
+.ph .title h2, #jobs .head h2, dialog .dh h2 { font-weight: 400; letter-spacing: .01em; }
+th { background: rgba(7, 26, 66, .96); color: rgba(255,255,255,.55); font-weight: 400; text-transform: uppercase; font-size: 11px; letter-spacing: .08em; }
+.t { font-weight: 400; font-size: 15px; }
+tr.f.sel { outline: 2px solid rgba(255,255,255,.9); outline-offset: -2px; }
+.cover { border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+.badge { border-radius: 3px; }
+.tag { background: rgba(255,255,255,.1); }
+.drive-actions { background: rgba(0,0,0,.18); }
+.empty { color: rgba(255,255,255,.7); }
+.bar > div { background: linear-gradient(90deg, #2f8cff, #8cc8ff); box-shadow: 0 0 10px rgba(47,140,255,.6); }
+footer { color: rgba(255,255,255,.4); }
+#toast { top: 16px; left: 16px; bottom: auto; transform: translateX(-120%); background: rgba(9, 30, 74, .97); color: #fff;
+  border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 6px; max-width: min(420px, calc(100vw - 32px)); }
+#toast.on { transform: none; }
+#toast.bad { background: rgba(60, 14, 24, .97); border-left-color: var(--danger); color: #fff; }
+
+@media (max-width: 640px) { .clock { font-size: 18px; } }
 </style>
 </head>
 <body>
@@ -206,6 +250,7 @@ footer { text-align: center; color: var(--muted); font-size: 12px; padding: 4px 
 
 <header class="app">
   <div class="brand"><h1>PKG Manager</h1><span class="ver" id="ver"></span></div>
+  <div class="clock" id="clock" aria-hidden="true"></div>
   <div class="ps4card">
     <div class="st"><span class="dot" id="ps4Dot"></span><span id="ps4Info">PS4 não verificado</span></div>
     <button class="primary" id="scan">Verificar PS4</button>
@@ -397,7 +442,8 @@ function ask({ title, text = "", groups = [], ok = "Confirmar", danger = false }
   });
 }
 // menus fecham ao clicar fora
-document.addEventListener("click", e => document.querySelectorAll("details.menu[open]").forEach(m => { if (!m.contains(e.target)) m.open = false; }));
+// (no celular, tocar no fundo escurecido conta como clique no próprio <details>)
+document.addEventListener("click", e => document.querySelectorAll("details.menu[open]").forEach(m => { if (!m.contains(e.target) || e.target === m) m.open = false; }));
 const closeMenus = () => document.querySelectorAll("details.menu[open]").forEach(m => m.open = false);
 
 // ---------- PS4 ----------
@@ -860,6 +906,9 @@ $id("cfgSave").onclick = async () => {
     toast("Configuração salva");
   } catch (e) { fail(e); }
 };
+
+function tickClock() { $id("clock").textContent = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); }
+tickClock(); setInterval(tickClock, 10000);
 
 // ---------- fila de instalação do PS4 (tempo real) ----------
 const QSTATE = { copying: "Copiando para o PS4", waiting_apply: "Transferido · esperando o PS4 aplicar", waiting: "Aguardando na fila", done: "Concluído" };

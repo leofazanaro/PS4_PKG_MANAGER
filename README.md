@@ -15,12 +15,6 @@ Não precisa instalar nada: se faltar o Python, o script de inicialização ofer
   <img src="docs/inicio.png" alt="Página inicial com QR code" width="480">
 </p>
 
-<details><summary>Modo escuro</summary>
-
-![Modo escuro](docs/escuro.png)
-
-</details>
-
 ## O que ele faz
 
 - **Lê os pacotes de verdade**: título, ID (CUSA…), versão, tipo (jogo, atualização, DLC) e capa vêm de dentro do `.pkg`, não do nome do arquivo.
@@ -32,7 +26,7 @@ Não precisa instalar nada: se faltar o Python, o script de inicialização ofer
 - **Discos externos**: mostra os discos conectados, monta automaticamente no Linux e ejeta com segurança.
 - **Filtros**: todos, já instalados, ainda não instalados ou com atualização pendente.
 - **Celular**: a página inicial mostra um QR code com o endereço na rede local.
-- Modo claro e escuro automáticos, sem dependências externas e sem internet.
+- **Visual inspirado no painel do PS4**: fundo azul em degradê, painéis translúcidos e relógio. Funciona sem internet e sem dependências externas.
 
 ## Como usar
 
