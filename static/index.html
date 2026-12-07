@@ -408,6 +408,7 @@ footer { color: rgba(255,255,255,.4); }
     <button class="primary copy"></button>
     <button class="move">Mover</button>
     <button class="danger del">Excluir</button>
+    <button class="fixnames" title="Renomeia com o título, o ID, o tipo e a versão lidos de dentro do pacote"><i data-i="rename"></i> Corrigir nomes</button>
   </div>
 </template>
 
@@ -415,6 +416,7 @@ footer { color: rgba(255,255,255,.4); }
 "use strict";
 // Ícones: Material Design Icons (https://pictogrammers.com/library/mdi/), licença Apache 2.0
 const ICONS = {
+  "rename": "M15 16L11 20H21V16H15M12.06 7.19L3 16.25V20H6.75L15.81 10.94L12.06 7.19M18.71 8.04C19.1 7.65 19.1 7 18.71 6.63L16.37 4.29C16.17 4.09 15.92 4 15.66 4C15.41 4 15.15 4.1 14.96 4.29L13.13 6.12L16.88 9.87L18.71 8.04Z",
   "access-point-network": "M4.93,3.93C3.12,5.74 2,8.24 2,11C2,13.76 3.12,16.26 4.93,18.07L6.34,16.66C4.89,15.22 4,13.22 4,11C4,8.79 4.89,6.78 6.34,5.34L4.93,3.93M19.07,3.93L17.66,5.34C19.11,6.78 20,8.79 20,11C20,13.22 19.11,15.22 17.66,16.66L19.07,18.07C20.88,16.26 22,13.76 22,11C22,8.24 20.88,5.74 19.07,3.93M7.76,6.76C6.67,7.85 6,9.35 6,11C6,12.65 6.67,14.15 7.76,15.24L9.17,13.83C8.45,13.11 8,12.11 8,11C8,9.89 8.45,8.89 9.17,8.17L7.76,6.76M16.24,6.76L14.83,8.17C15.55,8.89 16,9.89 16,11C16,12.11 15.55,13.11 14.83,13.83L16.24,15.24C17.33,14.15 18,12.65 18,11C18,9.35 17.33,7.85 16.24,6.76M12,9A2,2 0 0,0 10,11A2,2 0 0,0 12,13A2,2 0 0,0 14,11A2,2 0 0,0 12,9M11,15V19H10A1,1 0 0,0 9,20H2V22H9A1,1 0 0,0 10,23H14A1,1 0 0,0 15,22H22V20H15A1,1 0 0,0 14,19H13V15H11Z",
   "arrow-down": "M11,4H13V16L18.5,10.5L19.92,11.92L12,19.84L4.08,11.92L5.5,10.5L11,16V4Z",
   "arrow-up": "M13,20H11V8L5.5,13.5L4.08,12.08L12,4.16L19.92,12.08L18.5,13.5L13,8V20Z",
@@ -627,6 +629,7 @@ const panels = [...document.querySelectorAll(".panel")].map(el => {
   $(".missing").onclick = () => { closeMenus(); copyMissing(p); };
   $(".cleanup").onclick = () => { closeMenus(); deleteInstalled(p); };
   $(".order").onclick = () => { closeMenus(); numberInstallOrder(p, true); };
+  $(".fixnames").onclick = () => fixNames(p);
   $(".eject").onclick = () => { closeMenus(); eject(p); };
   return p;
 });
@@ -766,6 +769,10 @@ function render(p) {
   $(".copy").textContent = `Copiar para ${o.data ? panelRef(o) : "o outro painel"}`;
   $(".copy").disabled = $(".move").disabled = !selFiles.length || !o.data;
   $(".del").disabled = !selFiles.length;
+  const fix = nameFixes(p);
+  $(".fixnames").disabled = !fix.length;
+  $(".fixnames").title = fix.length ? `${fix.length} arquivo(s) ${selFiles.length ? "selecionado(s) " : ""}com nome diferente do que está dentro do pacote`
+    : "Os nomes já batem com o que está dentro dos pacotes";
 
   // ações do disco externo
   const drive = isDrive(p);
@@ -881,6 +888,46 @@ async function numberInstallOrder(p, confirmFirst) {
     groups: [{ label: "Novos nomes", files: ren.map(([, b]) => b) }], ok: "Renomear" })) return;
   try { await api("/api/rename", { path: p.data.path, renames: ren }); toast(`${ren.length} arquivo(s) numerados`); await load(p); render(other(p)); }
   catch (e) { fail(e); }
+}
+
+// Nome correto lido de dentro do pacote: "Título [CUSA00000] [Update v1.04].pkg", mantendo o número de ordem
+const NAME_KIND = { game: "Jogo", update: "Update", dlc: "DLC" };
+function pkgFileName(f) {
+  const k = f.pkg, title = (k.title || "")
+    .replace(/[\u2122\u00ae\u00a9]/g, "")              // ™ ® ©
+    .replace(/\s*:\s*/g, " - ")                         // "Jogo: Subtítulo" vira "Jogo - Subtítulo"
+    .replace(/[\/\\?*"<>|\x00-\x1f]/g, " ")             // proibidos no exFAT/Windows
+    .replace(/\s+/g, " ").trim().replace(/[. ]+$/, "").slice(0, 120);
+  const ver = k.version ? " v" + k.version.replace(/^0+(?=\d)/, "") : "";
+  const prefix = (f.name.match(/^\d+_/) || [""])[0];
+  return `${prefix}${title ? title + " " : ""}[${k.title_id}] [${NAME_KIND[k.kind] || "PKG"}${ver}].pkg`;
+}
+// Renomeações necessárias (selecionados, ou a pasta toda). Nomes repetidos ganham " (2)", " (3)"…
+function nameFixes(p) {
+  if (!p.data) return [];
+  const sel = p.data.files.filter(f => p.sel.has(f.name));
+  const files = (sel.length ? sel : p.data.files).filter(f => f.pkg && f.pkg.title_id);
+  const moving = new Set(files.map(f => f.name));
+  const taken = new Set(p.data.files.filter(f => !moving.has(f.name)).map(f => f.name.toLowerCase()));
+  const out = [];
+  for (const f of files) {
+    let want = pkgFileName(f), n = 2;
+    while (taken.has(want.toLowerCase())) want = pkgFileName(f).replace(/\.pkg$/, ` (${n++}).pkg`);
+    taken.add(want.toLowerCase());
+    if (want !== f.name) out.push([f.name, want]);
+  }
+  return out;
+}
+async function fixNames(p) {
+  const ren = nameFixes(p);
+  if (!ren.length) { toast("Os nomes já estão corretos"); return; }
+  if (!await ask({ title: `Corrigir o nome de ${ren.length} arquivo(s)?`,
+    text: "O nome passa a ser o título, o ID, o tipo e a versão que estão dentro do pacote. O número da ordem de instalação é mantido.",
+    groups: [{ label: "Nome atual → nome novo", files: ren.map(([a, b]) => `${a}  →  ${b}`) }], ok: "Renomear" })) return;
+  try {
+    await api("/api/rename", { path: p.data.path, renames: ren });
+    p.sel.clear(); toast(`${ren.length} arquivo(s) renomeados`); await load(p); render(other(p));
+  } catch (e) { fail(e); }
 }
 
 // ---------- seletor de pasta ----------

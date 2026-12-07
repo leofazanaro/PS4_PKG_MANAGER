@@ -22,6 +22,7 @@ Não precisa instalar nada: se faltar o Python, o script de inicialização ofer
 - **Verifica o PS4 pela rede**: conecta no FTP do GoldHEN, lista o que está instalado (incluindo a versão das atualizações) e marca cada pacote como *No PS4*, *Instalando* ou *Não instalada*. Acha o PS4 na rede sozinho, mesmo que o IP mude.
 - **Fila de instalação do PS4 em tempo real**: mostra o que o console está copiando (com porcentagem e velocidade) e o que já foi transferido e espera ser aplicado.
 - **Sincroniza o HD com um clique**: apaga do HD o que já foi instalado, copia o que ainda falta e numera os arquivos na ordem certa de instalação (`01_jogo`, `02_atualização`…).
+- **Corrige nomes de arquivo** baixados com nomes estranhos: usa o título, o ID, o tipo e a versão que estão dentro do pacote (`Sky Racer [CUSA90001] [Update v1.05].pkg`), mostrando antes a lista do que vai mudar.
 - **Copia com segurança**: fila de cópias com barra de progresso, velocidade e tempo restante. Cada arquivo é gravado como `.part` e só ganha o nome final depois de conferido.
 - **Discos externos**: mostra os discos conectados, monta automaticamente no Linux e ejeta com segurança.
 - **Filtros**: todos, já instalados, ainda não instalados ou com atualização pendente.
